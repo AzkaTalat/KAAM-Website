@@ -8,23 +8,45 @@ import {
   FaMoneyBillWave
 } from 'react-icons/fa';
 
+function readStorage(key, fallback = []) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+  } catch {
+    return fallback;
+  }
+}
+
 function BrowseJobs() {
   const [jobs, setJobs] = useState([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
 
-  useEffect(() => {
-    const savedTasks = JSON.parse(
-      localStorage.getItem('kaamTasks') || '[]'
-    );
+  const currentUser = readStorage('kaamCurrentUser', null);
 
-    setJobs(savedTasks);
+  useEffect(() => {
+    const savedTasks = readStorage('kaamTasks', []);
+
+    setJobs(Array.isArray(savedTasks) ? savedTasks : []);
   }, []);
 
   const filteredJobs = jobs.filter((job) => {
+    if (job.status !== 'Open') return false;
+
+    // Do not show the current user's own tasks.
+    if (
+      currentUser?.email &&
+      job.clientEmail?.toLowerCase() === currentUser.email.toLowerCase()
+    ) {
+      return false;
+    }
+
+    const title = (job.title || '').toLowerCase();
+    const description = (job.description || '').toLowerCase();
+    const searchText = search.trim().toLowerCase();
+
     const matchesSearch =
-      job.title.toLowerCase().includes(search.toLowerCase()) ||
-      job.description.toLowerCase().includes(search.toLowerCase());
+      title.includes(searchText) ||
+      description.includes(searchText);
 
     const matchesCategory =
       category === 'All' || job.category === category;
@@ -34,7 +56,6 @@ function BrowseJobs() {
 
   return (
     <div className="container py-5">
-
       <div className="text-center mb-5">
         <h2 className="fw-bold">Browse Jobs</h2>
         <p className="text-muted">
@@ -43,7 +64,6 @@ function BrowseJobs() {
       </div>
 
       <div className="row g-3 mb-4">
-
         <div className="col-md-8">
           <div className="input-group">
             <span className="input-group-text">
@@ -73,7 +93,6 @@ function BrowseJobs() {
             <option value="Marketing">Marketing</option>
           </select>
         </div>
-
       </div>
 
       <div className="d-flex justify-content-between align-items-center mb-4">
@@ -85,17 +104,11 @@ function BrowseJobs() {
 
       {filteredJobs.length > 0 ? (
         <div className="row g-4">
-
           {filteredJobs.map((job) => (
             <div className="col-md-6 col-lg-4" key={job.id}>
-
               <div className="card h-100 border-0 shadow-sm p-3">
-
                 <div className="d-flex justify-content-between mb-3">
-                  <span className="badge bg-success">
-                    {job.status}
-                  </span>
-
+                  <span className="badge bg-success">Open</span>
                   <FaBriefcase className="text-success" size={20} />
                 </div>
 
@@ -105,24 +118,24 @@ function BrowseJobs() {
                   {job.category}
                 </p>
 
-                <p>
-                  {job.description}
-                </p>
+                <p>{job.description}</p>
 
                 <hr />
 
                 <p className="mb-2">
                   <FaMoneyBillWave className="me-2 text-success" />
-                  <strong>PKR {Number(job.budget).toLocaleString()}</strong>
+                  <strong>
+                    PKR {Number(job.budget || 0).toLocaleString()}
+                  </strong>
                 </p>
 
                 <p className="mb-2">
                   <FaCalendarAlt className="me-2 text-success" />
-                  Deadline: {job.deadline}
+                  Deadline: {job.deadline || 'Not specified'}
                 </p>
 
                 <p className="text-muted small mb-3">
-                  Posted by: {job.clientName}
+                  Posted by: {job.clientName || 'Client'}
                 </p>
 
                 <Link
@@ -132,12 +145,9 @@ function BrowseJobs() {
                 >
                   View & Send Offer
                 </Link>
-
               </div>
-
             </div>
           ))}
-
         </div>
       ) : (
         <div className="text-center py-5">
@@ -146,11 +156,22 @@ function BrowseJobs() {
           <h5>No Jobs Found</h5>
 
           <p className="text-muted">
-            No tasks are available matching your search.
+            No open tasks are available matching your search.
           </p>
+
+          {search || category !== 'All' ? (
+            <button
+              className="btn btn-outline-secondary"
+              onClick={() => {
+                setSearch('');
+                setCategory('All');
+              }}
+            >
+              Clear Filters
+            </button>
+          ) : null}
         </div>
       )}
-
     </div>
   );
 }

@@ -1022,3 +1022,31 @@ a {
   color: #ffffff;
   border-color: var(--kaam-green);
 }
+
+/* FORGOT PASSWORD LINK */
+
+.auth-card .forgot-password-link {
+  display: flex !important;
+  justify-content: flex-end;
+  width: 100%;
+  margin-top: 12px;
+  margin-bottom: 15px;
+  position: relative;
+  z-index: 2;
+}
+
+.auth-card .forgot-password-link a {
+  display: inline-block !important;
+  color: #0F9D6A !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.auth-card .forgot-password-link a:hover {
+  color: #0B8056 !important;
+  text-decoration: underline !important;
+}
+

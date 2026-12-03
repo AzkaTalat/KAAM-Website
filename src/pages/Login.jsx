@@ -38,13 +38,14 @@ function Login() {
       return;
     }
 
-    const activeMode = matchedUser.activeMode || matchedUser.role || 'client';
+    const activeMode =
+      matchedUser.activeMode || matchedUser.role || 'client';
 
     const currentUser = {
       name: matchedUser.name,
       email: matchedUser.email,
       role: matchedUser.role || 'client',
-      activeMode: activeMode
+      activeMode
     };
 
     localStorage.setItem(
@@ -98,6 +99,12 @@ function Login() {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
               />
+            </div>
+
+            <div className="forgot-password-link">
+              <Link to="/forgot-password">
+                Forgot Password?
+              </Link>
             </div>
 
             {error && <p className="auth-message">{error}</p>}

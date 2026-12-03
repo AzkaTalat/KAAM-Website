@@ -12,79 +12,370 @@ import {
   FaUserCircle,
   FaExchangeAlt,
   FaCheck,
-  FaTimes
+  FaTimes,
+  FaEdit,
+  FaTrash,
+  FaSave,
+  FaBan
 } from 'react-icons/fa';
 
 import { Link, useNavigate } from 'react-router-dom';
 
+const readStorage = (key) => {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+};
+
+const readCurrentUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem('kaamCurrentUser') || 'null');
+  } catch {
+    return null;
+  }
+};
+
 function ClientDashboard() {
   const navigate = useNavigate();
 
-  const currentUser = JSON.parse(
-    localStorage.getItem('kaamCurrentUser') || 'null'
-  );
+  const currentUser = readCurrentUser();
 
   const clientName = currentUser?.name || 'Client';
+  const clientEmail = currentUser?.email?.toLowerCase();
 
   const [tasks, setTasks] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [editingTask, setEditingTask] = useState(null);
 
-  // Load this client's tasks and offers
+  const [editForm, setEditForm] = useState({
+    title: '',
+    category: '',
+    description: '',
+    budget: '',
+    deadline: ''
+  });
+
+  const [message, setMessage] = useState('');
+
   useEffect(() => {
-    if (!currentUser?.email) return;
+    if (!clientEmail) {
+      navigate('/login');
+      return;
+    }
 
-    const allTasks = JSON.parse(
-      localStorage.getItem('kaamTasks') || '[]'
-    );
+    refreshData();
+  }, [clientEmail, navigate]);
 
-    const clientTasks = allTasks.filter(
-      task =>
-        task.clientEmail?.toLowerCase() ===
-        currentUser.email.toLowerCase()
-    );
+  function refreshData() {
+    if (!clientEmail) return;
 
-    setTasks(clientTasks);
+    const allTasks = readStorage('kaamTasks');
+    const allOffers = readStorage('kaamOffers');
 
-    const allOffers = JSON.parse(
-      localStorage.getItem('kaamOffers') || '[]'
-    );
-
-    const clientOffers = allOffers.filter(
-      offer =>
-        offer.clientEmail?.toLowerCase() ===
-        currentUser.email.toLowerCase()
-    );
-
-    setOffers(clientOffers);
-  }, [currentUser?.email]);
-
-  // Update offer status
-  function updateOfferStatus(offerId, newStatus) {
-    const allOffers = JSON.parse(
-      localStorage.getItem('kaamOffers') || '[]'
-    );
-
-    const updatedOffers = allOffers.map(offer =>
-      offer.id === offerId
-        ? { ...offer, status: newStatus }
-        : offer
-    );
-
-    localStorage.setItem(
-      'kaamOffers',
-      JSON.stringify(updatedOffers)
+    setTasks(
+      allTasks.filter(
+        task => task.clientEmail?.toLowerCase() === clientEmail
+      )
     );
 
     setOffers(
-      updatedOffers.filter(
-        offer =>
-          offer.clientEmail?.toLowerCase() ===
-          currentUser?.email?.toLowerCase()
+      allOffers.filter(
+        offer => offer.clientEmail?.toLowerCase() === clientEmail
       )
     );
   }
 
-  // Switch to Worker Mode
+  function updateOfferStatus(offerId, newStatus) {
+    const allOffers = readStorage('kaamOffers');
+    const allTasks = readStorage('kaamTasks');
+
+    const selectedOffer = allOffers.find(
+      offer =>
+        String(offer.id) === String(offerId) &&
+        offer.clientEmail?.toLowerCase() === clientEmail
+    );
+
+    if (!selectedOffer || selectedOffer.status === 'Accepted') {
+      return;
+    }
+
+    if (!['Accepted', 'Rejected'].includes(newStatus)) {
+      return;
+    }
+
+    const task = allTasks.find(
+      item =>
+        String(item.id) === String(selectedOffer.jobId) &&
+        item.clientEmail?.toLowerCase() === clientEmail
+    );
+
+    if (!task || task.status !== 'Open') {
+      setMessage('This task is no longer available for offers.');
+      refreshData();
+      return;
+    }
+
+    if (newStatus === 'Accepted') {
+      const alreadyAccepted = allOffers.some(
+        offer =>
+          String(offer.jobId) === String(selectedOffer.jobId) &&
+          offer.status === 'Accepted'
+      );
+
+      if (alreadyAccepted) {
+        setMessage('An offer has already been accepted for this task.');
+        refreshData();
+        return;
+      }
+
+      const updatedOffers = allOffers.map(offer => {
+        if (String(offer.jobId) !== String(selectedOffer.jobId)) {
+          return offer;
+        }
+
+        if (String(offer.id) === String(offerId)) {
+          return {
+            ...offer,
+            status: 'Accepted',
+            updatedAt: new Date().toISOString()
+          };
+        }
+
+        if (!offer.status || offer.status === 'Pending') {
+          return {
+            ...offer,
+            status: 'Rejected',
+            updatedAt: new Date().toISOString()
+          };
+        }
+
+        return offer;
+      });
+
+      const updatedTasks = allTasks.map(item =>
+        String(item.id) === String(selectedOffer.jobId)
+          ? {
+              ...item,
+              status: 'In Progress',
+              assignedWorkerEmail: selectedOffer.workerEmail,
+              assignedWorkerName: selectedOffer.workerName,
+              acceptedOfferId: selectedOffer.id,
+              agreedAmount: Number(selectedOffer.amount),
+              updatedAt: new Date().toISOString()
+            }
+          : item
+      );
+
+      localStorage.setItem('kaamOffers', JSON.stringify(updatedOffers));
+      localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
+
+      setMessage('Offer accepted! Other pending offers were rejected.');
+    } else {
+      const updatedOffers = allOffers.map(offer =>
+        String(offer.id) === String(offerId) &&
+        offer.clientEmail?.toLowerCase() === clientEmail
+          ? {
+              ...offer,
+              status: 'Rejected',
+              updatedAt: new Date().toISOString()
+            }
+          : offer
+      );
+
+      localStorage.setItem('kaamOffers', JSON.stringify(updatedOffers));
+      setMessage('Offer rejected successfully.');
+    }
+
+    refreshData();
+  }
+
+  function startEditing(task) {
+    if (
+      task.clientEmail?.toLowerCase() !== clientEmail ||
+      task.status !== 'Open'
+    ) {
+      setMessage('Only your open tasks can be edited.');
+      return;
+    }
+
+    setEditingTask(task.id);
+
+    setEditForm({
+      title: task.title || '',
+      category: task.category || '',
+      description: task.description || '',
+      budget: task.budget || '',
+      deadline: task.deadline || ''
+    });
+
+    setMessage('');
+  }
+
+  function saveTaskChanges(e) {
+    e.preventDefault();
+
+    const allTasks = readStorage('kaamTasks');
+
+    const task = allTasks.find(
+      item =>
+        String(item.id) === String(editingTask) &&
+        item.clientEmail?.toLowerCase() === clientEmail
+    );
+
+    if (!task || task.status !== 'Open') {
+      setMessage('This task cannot be edited anymore.');
+      setEditingTask(null);
+      refreshData();
+      return;
+    }
+
+    if (
+      !editForm.title.trim() ||
+      !editForm.category ||
+      !editForm.description.trim() ||
+      !Number.isFinite(Number(editForm.budget)) ||
+      Number(editForm.budget) <= 0 ||
+      !editForm.deadline
+    ) {
+      setMessage('Please complete all task fields correctly.');
+      return;
+    }
+
+    const updatedTasks = allTasks.map(item =>
+      String(item.id) === String(editingTask) &&
+      item.clientEmail?.toLowerCase() === clientEmail
+        ? {
+            ...item,
+            ...editForm,
+            title: editForm.title.trim(),
+            description: editForm.description.trim(),
+            budget: Number(editForm.budget),
+            updatedAt: new Date().toISOString()
+          }
+        : item
+    );
+
+    localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
+
+    setEditingTask(null);
+    setMessage('Task updated successfully!');
+    refreshData();
+  }
+
+  function deleteTask(taskId) {
+    const task = tasks.find(
+      item => String(item.id) === String(taskId)
+    );
+
+    if (!task || task.status !== 'Open') {
+      setMessage('Only your open tasks can be deleted.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this task?'
+    );
+
+    if (!confirmed) return;
+
+    const allTasks = readStorage('kaamTasks');
+    const allOffers = readStorage('kaamOffers');
+
+    const updatedTasks = allTasks.filter(
+      item =>
+        !(
+          String(item.id) === String(taskId) &&
+          item.clientEmail?.toLowerCase() === clientEmail
+        )
+    );
+
+    const updatedOffers = allOffers.map(offer =>
+      String(offer.jobId) === String(taskId) &&
+      (!offer.status || offer.status === 'Pending')
+        ? {
+            ...offer,
+            status: 'Rejected',
+            updatedAt: new Date().toISOString()
+          }
+        : offer
+    );
+
+    localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
+    localStorage.setItem('kaamOffers', JSON.stringify(updatedOffers));
+
+    setEditingTask(null);
+    setMessage('Task deleted successfully.');
+    refreshData();
+  }
+
+  function updateTaskStatus(taskId, newStatus) {
+    const task = tasks.find(
+      item => String(item.id) === String(taskId)
+    );
+
+    if (!task) return;
+
+    if (
+      newStatus === 'Completed' &&
+      task.status !== 'In Progress'
+    ) {
+      setMessage('Only assigned tasks can be completed.');
+      return;
+    }
+
+    if (
+      newStatus === 'Cancelled' &&
+      !['Open', 'In Progress'].includes(task.status)
+    ) {
+      setMessage('This task cannot be cancelled.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to mark this task as ${newStatus}?`
+    );
+
+    if (!confirmed) return;
+
+    const allTasks = readStorage('kaamTasks');
+
+    const updatedTasks = allTasks.map(item =>
+      String(item.id) === String(taskId) &&
+      item.clientEmail?.toLowerCase() === clientEmail
+        ? {
+            ...item,
+            status: newStatus,
+            updatedAt: new Date().toISOString()
+          }
+        : item
+    );
+
+    localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
+
+    if (newStatus === 'Cancelled') {
+      const allOffers = readStorage('kaamOffers');
+
+      const updatedOffers = allOffers.map(offer =>
+        String(offer.jobId) === String(taskId) &&
+        (!offer.status || offer.status === 'Pending')
+          ? {
+              ...offer,
+              status: 'Rejected',
+              updatedAt: new Date().toISOString()
+            }
+          : offer
+      );
+
+      localStorage.setItem('kaamOffers', JSON.stringify(updatedOffers));
+    }
+
+    setMessage(`Task marked as ${newStatus}.`);
+    refreshData();
+  }
+
   function switchToWorker() {
     if (!currentUser) {
       navigate('/login');
@@ -101,72 +392,72 @@ function ClientDashboard() {
       JSON.stringify(updatedUser)
     );
 
-    const users = JSON.parse(
-      localStorage.getItem('kaamUsers') || '[]'
-    );
-
-    const updatedUsers = users.map(user =>
-      user.email === currentUser.email
-        ? { ...user, activeMode: 'worker' }
-        : user
-    );
+    const users = readStorage('kaamUsers');
 
     localStorage.setItem(
       'kaamUsers',
-      JSON.stringify(updatedUsers)
+      JSON.stringify(
+        users.map(user =>
+          user.email?.toLowerCase() === clientEmail
+            ? { ...user, activeMode: 'worker' }
+            : user
+        )
+      )
     );
 
     navigate('/worker-dashboard');
   }
 
-  // Logout
   function handleLogout() {
     localStorage.removeItem('kaamCurrentUser');
     navigate('/login');
   }
 
   const activeTasks = tasks.filter(
-    task => task.status === 'Open' ||
-            task.status === 'In Progress'
+    task => ['Open', 'In Progress'].includes(task.status || 'Open')
   );
+
+  const hiredWorkers = new Set(
+    offers
+      .filter(offer => offer.status === 'Accepted')
+      .map(offer => offer.workerEmail?.toLowerCase())
+      .filter(Boolean)
+  ).size;
 
   const stats = [
     {
       title: 'Posted Tasks',
-      value: String(tasks.length).padStart(2, '0'),
+      value: tasks.length,
       icon: <FaClipboardList />
     },
     {
       title: 'Active Tasks',
-      value: String(activeTasks.length).padStart(2, '0'),
+      value: activeTasks.length,
       icon: <FaBriefcase />
     },
     {
       title: 'Total Offers',
-      value: String(offers.length).padStart(2, '0'),
+      value: offers.length,
       icon: <FaFileAlt />
     },
     {
       title: 'Hired Workers',
-      value: String(
-        offers.filter(offer => offer.status === 'Accepted').length
-      ).padStart(2, '0'),
+      value: hiredWorkers,
       icon: <FaUsers />
     }
   ];
+
+  function statusClass(status) {
+    return (status || 'Open').toLowerCase().replace(/\s+/g, '-');
+  }
 
   return (
     <div className="dashboard-page">
       <div className="container-fluid">
         <div className="row">
 
-          {/* SIDEBAR */}
           <aside className="col-lg-2 dashboard-sidebar">
-
-            <h4>
-              <FaBriefcase /> KAAM.
-            </h4>
-
+            <h4><FaBriefcase /> KAAM.</h4>
             <p className="sidebar-label">CLIENT MENU</p>
 
             <a href="#overview" className="sidebar-link active">
@@ -177,9 +468,9 @@ function ClientDashboard() {
               <FaBriefcase /> My Tasks
             </a>
 
-            <a href="#workers" className="sidebar-link">
+            <Link to="/browse-workers" className="sidebar-link">
               <FaUsers /> Browse Workers
-            </a>
+            </Link>
 
             <a href="#offers" className="sidebar-link">
               <FaFileAlt /> Offers
@@ -204,13 +495,10 @@ function ClientDashboard() {
             >
               Log Out
             </button>
-
           </aside>
 
-          {/* MAIN CONTENT */}
           <main className="col-lg-10 dashboard-main" id="overview">
 
-            {/* TOPBAR */}
             <div className="dashboard-topbar">
               <div>
                 <h3>Client Dashboard</h3>
@@ -224,16 +512,11 @@ function ClientDashboard() {
               </div>
             </div>
 
-            {/* WELCOME SECTION */}
             <div className="dashboard-welcome">
               <div>
                 <span>CLIENT PANEL</span>
-
                 <h2>Welcome, {clientName}!</h2>
-
-                <p>
-                  Post tasks, explore workers and manage your projects.
-                </p>
+                <p>Post tasks, explore workers and manage your projects.</p>
               </div>
 
               <Link to="/post-task" className="btn btn-light">
@@ -241,32 +524,33 @@ function ClientDashboard() {
               </Link>
             </div>
 
-            {/* STATISTICS */}
+            {message && (
+              <div className="alert alert-info mt-3">
+                {message}
+                <button
+                  type="button"
+                  className="btn-close float-end"
+                  onClick={() => setMessage('')}
+                />
+              </div>
+            )}
+
             <div className="row g-4 mt-2">
               {stats.map((item, index) => (
                 <div className="col-sm-6 col-xl-3" key={index}>
                   <div className="stat-card">
-
-                    <div className="stat-icon">
-                      {item.icon}
-                    </div>
-
+                    <div className="stat-icon">{item.icon}</div>
                     <p>{item.title}</p>
-
-                    <h3>{item.value}</h3>
-
+                    <h3>{String(item.value).padStart(2, '0')}</h3>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* QUICK ACTIONS */}
             <div className="dashboard-section">
-
               <h4>Quick Actions</h4>
 
               <div className="row g-3">
-
                 <div className="col-md-4">
                   <Link to="/post-task" className="quick-action">
                     <FaPlus />
@@ -275,10 +559,10 @@ function ClientDashboard() {
                 </div>
 
                 <div className="col-md-4">
-                  <a href="#workers" className="quick-action">
+                  <Link to="/browse-workers" className="quick-action">
                     <FaSearch />
                     <span>Browse Workers</span>
-                  </a>
+                  </Link>
                 </div>
 
                 <div className="col-md-4">
@@ -287,53 +571,35 @@ function ClientDashboard() {
                     <span>View Offers</span>
                   </a>
                 </div>
-
               </div>
             </div>
 
-            {/* MY TASKS */}
             <div className="dashboard-section" id="tasks">
-
               <div className="section-title-row">
                 <h4>My Posted Tasks</h4>
-
                 <Link to="/post-task">
-                  <FaPlus className="me-1" />
-                  Post New Task
+                  <FaPlus className="me-1" /> Post New Task
                 </Link>
               </div>
 
               {tasks.length === 0 ? (
-
                 <div className="card border-0 shadow-sm p-4 text-center">
-
                   <FaClipboardList
                     size={35}
                     className="mx-auto mb-3"
                     style={{ color: '#0F9D6A' }}
                   />
-
                   <h5>No Tasks Posted Yet</h5>
-
                   <p className="text-secondary">
                     Your posted tasks will appear here.
                   </p>
-
-                  <Link
-                    to="/post-task"
-                    className="btn btn-primary mx-auto"
-                  >
-                    <FaPlus className="me-2" />
-                    Post Your First Task
+                  <Link to="/post-task" className="btn btn-primary mx-auto">
+                    <FaPlus className="me-2" /> Post Your First Task
                   </Link>
-
                 </div>
-
               ) : (
-
                 <div className="table-responsive">
                   <table className="table dashboard-table">
-
                     <thead>
                       <tr>
                         <th>Task Name</th>
@@ -341,123 +607,228 @@ function ClientDashboard() {
                         <th>Budget</th>
                         <th>Deadline</th>
                         <th>Status</th>
+                        <th>Actions</th>
                       </tr>
                     </thead>
 
                     <tbody>
                       {tasks.map(task => (
-
                         <tr key={task.id}>
-
-                          <td className="fw-semibold">
-                            {task.title}
-                          </td>
-
+                          <td className="fw-semibold">{task.title}</td>
                           <td>{task.category}</td>
-
-                          <td>
-                            PKR {Number(task.budget).toLocaleString()}
-                          </td>
-
+                          <td>PKR {Number(task.budget).toLocaleString()}</td>
                           <td>{task.deadline}</td>
-
                           <td>
-                            <span
-                              className={`task-status ${
-                                (task.status || 'Open')
-                                  .toLowerCase()
-                                  .replace(' ', '-')
-                              }`}
-                            >
+                            <span className={`task-status ${statusClass(task.status)}`}>
                               {task.status || 'Open'}
                             </span>
                           </td>
 
-                        </tr>
+                          <td>
+                            <div className="d-flex gap-2 flex-wrap">
+                              {task.status === 'Open' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-success"
+                                    onClick={() => startEditing(task)}
+                                    title="Edit task"
+                                  >
+                                    <FaEdit />
+                                  </button>
 
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-danger"
+                                    onClick={() => deleteTask(task.id)}
+                                    title="Delete task"
+                                  >
+                                    <FaTrash />
+                                  </button>
+                                </>
+                              )}
+
+                              {task.status === 'In Progress' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-success"
+                                  onClick={() => updateTaskStatus(task.id, 'Completed')}
+                                >
+                                  <FaCheck className="me-1" />
+                                  Complete
+                                </button>
+                              )}
+
+                              {['Open', 'In Progress'].includes(task.status || 'Open') && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-danger"
+                                  onClick={() => updateTaskStatus(task.id, 'Cancelled')}
+                                  title="Cancel task"
+                                >
+                                  <FaBan />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
                       ))}
                     </tbody>
-
                   </table>
                 </div>
-
               )}
-
             </div>
 
-            {/* RECEIVED OFFERS */}
-            <div className="dashboard-section" id="offers">
+            {editingTask !== null && (
+              <div className="dashboard-section" id="edit-task">
+                <div className="section-title-row">
+                  <h4>Edit Task</h4>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => setEditingTask(null)}
+                  >
+                    <FaTimes /> Close
+                  </button>
+                </div>
 
+                <form
+                  className="card border-0 shadow-sm p-4"
+                  onSubmit={saveTaskChanges}
+                >
+                  <div className="mb-3">
+                    <label className="form-label">Task Title</label>
+                    <input
+                      className="form-control"
+                      value={editForm.title}
+                      onChange={e => setEditForm({
+                        ...editForm,
+                        title: e.target.value
+                      })}
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label">Category</label>
+                    <select
+                      className="form-select"
+                      value={editForm.category}
+                      onChange={e => setEditForm({
+                        ...editForm,
+                        category: e.target.value
+                      })}
+                      required
+                    >
+                      <option value="">Select Category</option>
+                      <option value="Technology">Technology</option>
+                      <option value="Design & Creative">Design & Creative</option>
+                      <option value="Home Services">Home Services</option>
+                      <option value="Marketing">Marketing</option>
+                    </select>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label">Description</label>
+                    <textarea
+                      className="form-control"
+                      rows="4"
+                      value={editForm.description}
+                      onChange={e => setEditForm({
+                        ...editForm,
+                        description: e.target.value
+                      })}
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label">Budget (PKR)</label>
+                    <input
+                      type="number"
+                      className="form-control"
+                      min="1"
+                      value={editForm.budget}
+                      onChange={e => setEditForm({
+                        ...editForm,
+                        budget: e.target.value
+                      })}
+                      required
+                    />
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label">Deadline</label>
+                    <input
+                      type="date"
+                      className="form-control"
+                      min={new Date().toISOString().split('T')[0]}
+                      value={editForm.deadline}
+                      onChange={e => setEditForm({
+                        ...editForm,
+                        deadline: e.target.value
+                      })}
+                      required
+                    />
+                  </div>
+
+                  <button type="submit" className="btn btn-success">
+                    <FaSave className="me-2" /> Save Changes
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <div className="dashboard-section" id="offers">
               <div className="section-title-row">
                 <h4>Received Offers</h4>
                 <span>{offers.length} Offers</span>
               </div>
 
               {offers.length === 0 ? (
-
                 <div className="card border-0 shadow-sm p-4 text-center">
-
                   <FaFileAlt
                     size={35}
                     className="mx-auto mb-3"
                     style={{ color: '#0F9D6A' }}
                   />
-
                   <h5>No Offers Received Yet</h5>
-
                   <p className="text-secondary mb-0">
-                    Offers submitted by workers for your tasks
-                    will appear here.
+                    Offers submitted by workers for your tasks will appear here.
                   </p>
-
                 </div>
-
               ) : (
-
                 <div className="row g-4">
-
                   {offers.map(offer => (
-
                     <div className="col-12" key={offer.id}>
-
                       <div className="card border-0 shadow-sm p-4">
-
                         <div className="d-flex justify-content-between align-items-start flex-wrap gap-3">
-
                           <div>
-                            <h5 className="fw-bold mb-1">
-                              {offer.jobTitle}
-                            </h5>
-
+                            <h5 className="fw-bold mb-1">{offer.jobTitle}</h5>
                             <p className="text-secondary mb-0">
                               Offer from {offer.workerName}
                             </p>
                           </div>
 
-                          <span
-                            className={`badge ${
-                              offer.status === 'Accepted'
-                                ? 'bg-success'
-                                : offer.status === 'Rejected'
-                                ? 'bg-danger'
-                                : 'bg-warning text-dark'
-                            }`}
-                          >
+                          <span className={`badge ${
+                            offer.status === 'Accepted'
+                              ? 'bg-success'
+                              : offer.status === 'Rejected'
+                              ? 'bg-danger'
+                              : 'bg-warning text-dark'
+                          }`}>
                             {offer.status || 'Pending'}
                           </span>
-
                         </div>
 
                         <hr />
 
                         <p className="mb-2">
-                          <strong>Worker Name:</strong>{' '}
-                          {offer.workerName}
+                          <strong>Worker Name:</strong> {offer.workerName}
                         </p>
 
                         <p className="mb-2">
-                          <strong>Worker Email:</strong>{' '}
-                          {offer.workerEmail}
+                          <strong>Worker Email:</strong> {offer.workerEmail}
                         </p>
 
                         <h5 className="mb-3">
@@ -472,73 +843,73 @@ function ClientDashboard() {
                           style={{ background: '#E8F5EE' }}
                         >
                           <strong>Cover Message</strong>
-
-                          <p className="mb-0 mt-2">
-                            {offer.message}
-                          </p>
+                          <p className="mb-0 mt-2">{offer.message}</p>
                         </div>
 
-                        {(!offer.status || offer.status === 'Pending') ? (
-
+                        {(!offer.status || offer.status === 'Pending') && (
                           <div className="d-flex gap-2 flex-wrap">
-
                             <button
                               type="button"
                               className="btn btn-success"
-                              onClick={() =>
-                                updateOfferStatus(offer.id, 'Accepted')
-                              }
+                              onClick={() => updateOfferStatus(offer.id, 'Accepted')}
                             >
-                              <FaCheck className="me-2" />
-                              Accept Offer
+                              <FaCheck className="me-2" /> Accept Offer
                             </button>
 
                             <button
                               type="button"
                               className="btn btn-outline-danger"
-                              onClick={() =>
-                                updateOfferStatus(offer.id, 'Rejected')
-                              }
+                              onClick={() => updateOfferStatus(offer.id, 'Rejected')}
                             >
-                              <FaTimes className="me-2" />
-                              Reject Offer
+                              <FaTimes className="me-2" /> Reject Offer
                             </button>
-
                           </div>
+                        )}
 
-                        ) : (
-
+                        {offer.status !== 'Pending' && offer.status && (
                           <p className="text-secondary mb-0">
                             You have {offer.status.toLowerCase()} this offer.
                           </p>
-
                         )}
-
                       </div>
-
                     </div>
-
                   ))}
-
                 </div>
-
               )}
-
             </div>
 
-            {/* BROWSE WORKERS */}
             <div className="dashboard-section" id="workers">
-
               <h4>Find Skilled Workers</h4>
-
               <p className="text-secondary">
                 Discover suitable people for your next project.
               </p>
-
               <Link to="/browse-workers" className="btn btn-primary">
                 Explore Workers
               </Link>
+            </div>
 
+            <div className="dashboard-section" id="profile">
+              <h4>My Profile</h4>
+
+              <div className="card border-0 shadow-sm p-4">
+                <div className="d-flex align-items-center gap-3 mb-3">
+                  <FaUserCircle size={45} style={{ color: '#0F9D6A' }} />
+                  <div>
+                    <h5 className="mb-1">{clientName}</h5>
+                    <p className="text-secondary mb-0">Client Account</p>
+                  </div>
+                </div>
+
+                <hr />
+
+                <p className="mb-2">
+                  <strong>Name:</strong> {clientName}
+                </p>
+
+                <p className="mb-0">
+                  <strong>Email:</strong> {clientEmail}
+                </p>
+              </div>
             </div>
 
           </main>

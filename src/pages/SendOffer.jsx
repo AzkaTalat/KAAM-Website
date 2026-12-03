@@ -2,6 +2,14 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+function readStorage(key, fallback = []) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+  } catch {
+    return fallback;
+  }
+}
+
 function SendOffer() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -14,6 +22,7 @@ function SendOffer() {
   });
 
   const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
 
   if (!job) {
     return (
@@ -22,6 +31,7 @@ function SendOffer() {
         <p className="text-muted">
           Please select a job before sending an offer.
         </p>
+
         <button
           className="btn btn-primary"
           onClick={() => navigate('/browse-jobs')}
@@ -37,34 +47,88 @@ function SendOffer() {
       ...offerData,
       [e.target.name]: e.target.value
     });
+
+    setError('');
+    setSuccess('');
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const currentUser = JSON.parse(
-      localStorage.getItem('kaamCurrentUser') || 'null'
-    );
+    const currentUser = readStorage('kaamCurrentUser', null);
 
     if (!currentUser) {
       navigate('/login');
       return;
     }
 
-    const offers = JSON.parse(
-      localStorage.getItem('kaamOffers') || '[]'
+    if (!currentUser.email) {
+      setError('Your account information is incomplete. Please log in again.');
+      return;
+    }
+
+    const amount = Number(offerData.amount);
+    const message = offerData.message.trim();
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Please enter a valid offer amount greater than zero.');
+      return;
+    }
+
+    if (message.length < 10) {
+      setError('Your cover message must contain at least 10 characters.');
+      return;
+    }
+
+    const tasks = readStorage('kaamTasks', []);
+
+    const latestJob = tasks.find(
+      (task) => String(task.id) === String(job.id)
     );
+
+    if (!latestJob || latestJob.status !== 'Open') {
+      setError('This task is no longer available. Please browse other jobs.');
+      return;
+    }
+
+    if (
+      latestJob.clientEmail?.toLowerCase() ===
+      currentUser.email.toLowerCase()
+    ) {
+      setError('You cannot send an offer on your own task.');
+      return;
+    }
+
+    const offers = readStorage('kaamOffers', []);
+
+    const alreadySubmitted = offers.some((offer) => {
+      const sameJob =
+        String(offer.jobId) === String(job.id);
+
+      const sameWorker =
+        offer.workerEmail?.toLowerCase() ===
+        currentUser.email.toLowerCase();
+
+      const activeOffer = ['Pending', 'Accepted'].includes(offer.status);
+
+      return sameJob && sameWorker && activeOffer;
+    });
+
+    if (alreadySubmitted) {
+      setError('You have already submitted an active offer for this task.');
+      return;
+    }
 
     const newOffer = {
       id: Date.now(),
-      jobId: job.id,
-      jobTitle: job.title,
-      clientEmail: job.clientEmail,
-      clientName: job.clientName,
-      workerName: currentUser.name,
+      jobId: latestJob.id,
+      jobTitle: latestJob.title,
+      clientEmail: latestJob.clientEmail,
+      clientName: latestJob.clientName,
+      workerName: currentUser.name || 'Worker',
       workerEmail: currentUser.email,
-      amount: Number(offerData.amount),
-      message: offerData.message,
+      amount,
+      message,
       status: 'Pending',
       submittedAt: new Date().toISOString()
     };
@@ -109,7 +173,7 @@ function SendOffer() {
 
             <p className="mb-0">
               <strong>Client Budget:</strong> PKR{' '}
-              {Number(job.budget).toLocaleString()}
+              {Number(job.budget || 0).toLocaleString()}
             </p>
           </div>
 
@@ -118,11 +182,25 @@ function SendOffer() {
             {success && (
               <div className="alert alert-success">
                 {success}
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    className="btn btn-success"
+                    onClick={() => navigate('/worker-dashboard')}
+                  >
+                    Go to Worker Dashboard
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div className="alert alert-danger">
+                {error}
               </div>
             )}
 
             <form onSubmit={handleSubmit}>
-
               <div className="mb-3">
                 <label className="form-label fw-semibold">
                   Your Offer Amount (PKR)
@@ -134,6 +212,7 @@ function SendOffer() {
                   className="form-control"
                   placeholder="Enter your price"
                   min="1"
+                  step="1"
                   value={offerData.amount}
                   onChange={handleChange}
                   required
@@ -149,11 +228,15 @@ function SendOffer() {
                   name="message"
                   className="form-control"
                   rows="5"
+                  minLength="10"
                   placeholder="Explain why you are suitable for this task..."
                   value={offerData.message}
                   onChange={handleChange}
                   required
                 />
+                <small className="text-muted">
+                  Minimum 10 characters.
+                </small>
               </div>
 
               <button
@@ -162,9 +245,7 @@ function SendOffer() {
               >
                 Submit Offer
               </button>
-
             </form>
-
           </div>
         </div>
       </div>
