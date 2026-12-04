@@ -4,8 +4,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   FaBriefcase,
   FaEnvelope,
-  FaLock
+  FaLock,
+  FaUserShield
 } from 'react-icons/fa';
+
+const ADMIN_EMAIL = 'admin@kaam.com';
+const ADMIN_PASSWORD = 'KAAMAdmin@123';
 
 function Login() {
   const navigate = useNavigate();
@@ -18,8 +22,31 @@ function Login() {
     e.preventDefault();
     setError('');
 
-    if (!email.trim() || !password) {
+    const enteredEmail = email.trim().toLowerCase();
+
+    if (!enteredEmail || !password) {
       setError('Please enter your email and password.');
+      return;
+    }
+
+    // Demo Admin Login
+    if (
+      enteredEmail === ADMIN_EMAIL &&
+      password === ADMIN_PASSWORD
+    ) {
+      const adminUser = {
+        name: 'KAAM Admin',
+        email: ADMIN_EMAIL,
+        role: 'admin',
+        activeMode: 'admin'
+      };
+
+      localStorage.setItem(
+        'kaamCurrentUser',
+        JSON.stringify(adminUser)
+      );
+
+      navigate('/admin-dashboard');
       return;
     }
 
@@ -29,6 +56,11 @@ function Login() {
       users = JSON.parse(
         localStorage.getItem('kaamUsers') || '[]'
       );
+
+      if (!Array.isArray(users)) {
+        setError('Invalid account data.');
+        return;
+      }
     } catch {
       setError('Unable to read account data. Please try again.');
       return;
@@ -36,7 +68,7 @@ function Login() {
 
     const matchedUser = users.find(
       user =>
-        user.email === email.trim().toLowerCase() &&
+        user.email?.trim().toLowerCase() === enteredEmail &&
         user.password === password
     );
 
@@ -97,7 +129,7 @@ function Login() {
                 placeholder="Enter your email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                autoComplete="new-password"
+                autoComplete="off"
               />
             </div>
 
@@ -133,8 +165,30 @@ function Login() {
             </button>
           </form>
 
+          <div className="mt-4 p-3 rounded text-center"
+            style={{ backgroundColor: '#E8F5EE' }}
+          >
+            <FaUserShield
+              size={22}
+              style={{ color: '#0F9D6A' }}
+            />
+
+            <h6 className="fw-bold mt-2">
+              Admin Demo Login
+            </h6>
+
+            <p className="small mb-1">
+              Email: admin@kaam.com
+            </p>
+
+            <p className="small mb-0">
+              Password: KAAMAdmin@123
+            </p>
+          </div>
+
           <p className="auth-bottom">
-            Don't have an account? <Link to="/signup">Sign Up</Link>
+            Don't have an account?{' '}
+            <Link to="/signup">Sign Up</Link>
           </p>
 
           <button

@@ -1,8 +1,6 @@
 
 import { useState } from 'react';
-
 import { useLocation, useNavigate } from 'react-router-dom';
-
 import { FaArrowLeft } from 'react-icons/fa';
 
 function readStorage(key, fallback = []) {
@@ -20,16 +18,7 @@ function SendOffer() {
   const navigate = useNavigate();
 
   const job = location.state?.job;
-
   const currentUser = readStorage('kaamCurrentUser', null);
-
-  const activeDashboard =
-    location.state?.from === '/client-dashboard' ||
-    location.state?.from === '/worker-dashboard'
-      ? location.state.from
-      : currentUser?.activeMode === 'client'
-        ? '/client-dashboard'
-        : '/worker-dashboard';
 
   const [offerData, setOfferData] = useState({
     amount: '',
@@ -88,16 +77,12 @@ function SendOffer() {
     const message = offerData.message.trim();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError(
-        'Please enter a valid offer amount greater than zero.'
-      );
+      setError('Please enter a valid offer amount greater than zero.');
       return;
     }
 
     if (message.length < 10) {
-      setError(
-        'Your cover message must contain at least 10 characters.'
-      );
+      setError('Your cover message must contain at least 10 characters.');
       return;
     }
 
@@ -125,8 +110,7 @@ function SendOffer() {
     const offers = readStorage('kaamOffers', []);
 
     const alreadySubmitted = offers.some((offer) => {
-      const sameJob =
-        String(offer.jobId) === String(job.id);
+      const sameJob = String(offer.jobId) === String(job.id);
 
       const sameWorker =
         offer.workerEmail?.toLowerCase() ===
@@ -165,9 +149,7 @@ function SendOffer() {
       JSON.stringify([...offers, newOffer])
     );
 
-    setSuccess(
-      'Your offer has been submitted successfully!'
-    );
+    setSuccess('Your offer has been submitted successfully!');
 
     setOfferData({
       amount: '',
@@ -178,34 +160,20 @@ function SendOffer() {
   return (
     <div className="container py-5">
 
-      {/* BACK BUTTONS */}
-      <div className="d-flex flex-wrap gap-2 mb-4">
+      <div className="mb-4">
         <button
           type="button"
           className="btn btn-outline-secondary"
-          onClick={() =>
-            navigate('/browse-jobs', {
-              state: { from: activeDashboard }
-            })
-          }
+          onClick={() => navigate('/browse-jobs')}
         >
           <FaArrowLeft className="me-2" />
           Back to Browse Jobs
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-outline-secondary"
-          onClick={() => navigate(activeDashboard)}
-        >
-          Back to Dashboard
         </button>
       </div>
 
       <div className="row justify-content-center">
         <div className="col-lg-8">
 
-          {/* PAGE HEADER */}
           <div className="text-center mb-4">
             <h2 className="fw-bold">Send Your Offer</h2>
 
@@ -214,15 +182,10 @@ function SendOffer() {
             </p>
           </div>
 
-          {/* JOB DETAILS */}
           <div className="card border-0 shadow-sm p-4 mb-4">
-            <h5 className="fw-bold">
-              {job.title}
-            </h5>
+            <h5 className="fw-bold">{job.title}</h5>
 
-            <p className="text-muted mb-2">
-              {job.category}
-            </p>
+            <p className="text-muted mb-2">{job.category}</p>
 
             <p>{job.description}</p>
 
@@ -236,24 +199,11 @@ function SendOffer() {
             </p>
           </div>
 
-          {/* OFFER FORM */}
           <div className="card border-0 shadow-sm p-4">
 
             {success && (
               <div className="alert alert-success">
                 {success}
-
-                <div className="mt-3">
-                  <button
-                    type="button"
-                    className="btn btn-success"
-                    onClick={() =>
-                      navigate('/worker-dashboard')
-                    }
-                  >
-                    Go to Worker Dashboard
-                  </button>
-                </div>
               </div>
             )}
 

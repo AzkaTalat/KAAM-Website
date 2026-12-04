@@ -13,11 +13,16 @@ import ForgotPassword from './pages/ForgotPassword';
 import ClientDashboard from './pages/ClientDashboard';
 import ClientTasks from './pages/ClientTasks';
 import ClientOffers from './pages/ClientOffers';
+import ClientPayments from './pages/ClientPayments';
 
 import WorkerDashboard from './pages/WorkerDashboard';
 import WorkerJobs from './pages/WorkerJobs';
 import WorkerOffers from './pages/WorkerOffers';
 import WorkerEarnings from './pages/WorkerEarnings';
+import WorkerPayments from './pages/WorkerPayments';
+
+import AdminDashboard from './pages/AdminDashboard';
+import AdminPayments from './pages/AdminPayments';
 
 import PostTask from './pages/PostTask';
 import BrowseJobs from './pages/BrowseJobs';
@@ -52,6 +57,7 @@ function App() {
         <Route path="/client-dashboard" element={<ClientDashboard />} />
         <Route path="/client-tasks" element={<ClientTasks />} />
         <Route path="/client-offers" element={<ClientOffers />} />
+        <Route path="/client-payments" element={<ClientPayments />} />
         <Route path="/post-task" element={<PostTask />} />
         <Route path="/browse-workers" element={<BrowseWorkers />} />
 
@@ -60,8 +66,13 @@ function App() {
         <Route path="/worker-jobs" element={<WorkerJobs />} />
         <Route path="/worker-offers" element={<WorkerOffers />} />
         <Route path="/worker-earnings" element={<WorkerEarnings />} />
+        <Route path="/worker-payments" element={<WorkerPayments />} />
         <Route path="/browse-jobs" element={<BrowseJobs />} />
         <Route path="/send-offer" element={<SendOffer />} />
+
+        {/* Admin */}
+        <Route path="/admin-dashboard" element={<AdminDashboard />} />
+        <Route path="/admin-payments" element={<AdminPayments />} />
 
         {/* Shared */}
         <Route path="/profile" element={<Profile />} />

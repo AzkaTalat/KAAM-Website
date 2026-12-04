@@ -2,14 +2,14 @@
 import { useEffect, useState } from 'react';
 import {
   FaCheck,
-  FaTimes,
-  FaArrowLeft
+  FaTimes
 } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 function readStorage(key) {
   try {
-    return JSON.parse(localStorage.getItem(key)) || [];
+    const data = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -17,32 +17,46 @@ function readStorage(key) {
 
 function ClientOffers() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const currentUser = JSON.parse(
-    localStorage.getItem('kaamCurrentUser') || 'null'
-  );
+  const currentUser = (() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem('kaamCurrentUser') || 'null'
+      );
+    } catch {
+      return null;
+    }
+  })();
 
   const [offers, setOffers] = useState([]);
   const [message, setMessage] = useState('');
 
+  function loadOffers() {
+    const allOffers = readStorage('kaamOffers');
+
+    const currentEmail = String(
+      currentUser?.email || ''
+    ).trim().toLowerCase();
+
+    const myOffers = allOffers.filter(
+      offer =>
+        String(offer.clientEmail || '')
+          .trim()
+          .toLowerCase() === currentEmail
+    );
+
+    setOffers(myOffers);
+  }
+
   useEffect(() => {
-    if (!currentUser) {
+    if (!currentUser?.email) {
       navigate('/login');
       return;
     }
 
     loadOffers();
-  }, []);
-
-  function loadOffers() {
-    const allOffers = readStorage('kaamOffers');
-
-    const myOffers = allOffers.filter(
-      offer => offer.clientEmail === currentUser?.email
-    );
-
-    setOffers(myOffers);
-  }
+  }, [location.key, currentUser?.email]);
 
   function updateOfferStatus(offerId, newStatus) {
     const action = newStatus === 'Accepted' ? 'accept' : 'reject';
@@ -56,7 +70,7 @@ function ClientOffers() {
     const allOffers = readStorage('kaamOffers');
 
     const selectedOffer = allOffers.find(
-      offer => offer.id === offerId
+      offer => String(offer.id) === String(offerId)
     );
 
     if (!selectedOffer) {
@@ -73,7 +87,7 @@ function ClientOffers() {
       const allTasks = readStorage('kaamTasks');
 
       const selectedTask = allTasks.find(
-        task => task.id === selectedOffer.jobId
+        task => String(task.id) === String(selectedOffer.jobId)
       );
 
       if (!selectedTask || selectedTask.status !== 'Open') {
@@ -82,7 +96,7 @@ function ClientOffers() {
       }
 
       const updatedTasks = allTasks.map(task =>
-        task.id === selectedOffer.jobId
+        String(task.id) === String(selectedOffer.jobId)
           ? {
               ...task,
               status: 'In Progress',
@@ -101,12 +115,12 @@ function ClientOffers() {
       );
 
       const updatedOffers = allOffers.map(offer => {
-        if (offer.id === offerId) {
+        if (String(offer.id) === String(offerId)) {
           return { ...offer, status: 'Accepted' };
         }
 
         if (
-          offer.jobId === selectedOffer.jobId &&
+          String(offer.jobId) === String(selectedOffer.jobId) &&
           offer.status === 'Pending'
         ) {
           return { ...offer, status: 'Rejected' };
@@ -120,10 +134,12 @@ function ClientOffers() {
         JSON.stringify(updatedOffers)
       );
 
-      setMessage('Offer accepted successfully! Worker has been assigned.');
+      setMessage(
+        'Offer accepted successfully! Worker has been assigned.'
+      );
     } else {
       const updatedOffers = allOffers.map(offer =>
-        offer.id === offerId
+        String(offer.id) === String(offerId)
           ? { ...offer, status: 'Rejected' }
           : offer
       );
@@ -141,26 +157,19 @@ function ClientOffers() {
 
   return (
     <div className="dashboard-page-content">
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-        <div>
-          <h2 className="fw-bold mb-1">Received Offers</h2>
-          <p className="text-muted mb-0">
-            Review offers from workers and choose the right person.
-          </p>
-        </div>
 
-        <button
-          className="btn btn-outline-secondary"
-          onClick={() => navigate('/client-dashboard')}
-        >
-          <FaArrowLeft className="me-2" />
-          Dashboard
-        </button>
+      <div className="mb-4">
+        <h2 className="fw-bold mb-1">Received Offers</h2>
+
+        <p className="text-muted mb-0">
+          Review offers from workers and choose the right person.
+        </p>
       </div>
 
       {message && (
         <div className="alert alert-info alert-dismissible">
           {message}
+
           <button
             type="button"
             className="btn-close"
@@ -172,6 +181,7 @@ function ClientOffers() {
       {offers.length === 0 ? (
         <div className="dashboard-section text-center py-5">
           <h5 className="fw-bold">No Offers Received Yet</h5>
+
           <p className="text-muted mb-0">
             When workers submit offers on your tasks, they will appear here.
           </p>
@@ -181,11 +191,13 @@ function ClientOffers() {
           {offers.map(offer => (
             <div className="col-12 col-lg-6" key={offer.id}>
               <div className="dashboard-section h-100">
+
                 <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
                   <div>
                     <h5 className="fw-bold mb-1">
                       {offer.jobTitle}
                     </h5>
+
                     <p className="text-muted small mb-0">
                       Offer from {offer.workerName}
                     </p>
@@ -211,13 +223,15 @@ function ClientOffers() {
                 </p>
 
                 <p className="text-muted small">
-                  Submitted: {offer.submittedAt
+                  Submitted:{' '}
+                  {offer.submittedAt
                     ? new Date(offer.submittedAt).toLocaleDateString()
                     : 'Not available'}
                 </p>
 
                 {offer.status === 'Pending' && (
                   <div className="d-flex gap-2 mt-3">
+
                     <button
                       className="btn btn-success"
                       onClick={() =>
@@ -237,13 +251,16 @@ function ClientOffers() {
                       <FaTimes className="me-2" />
                       Reject
                     </button>
+
                   </div>
                 )}
+
               </div>
             </div>
           ))}
         </div>
       )}
+
     </div>
   );
 }

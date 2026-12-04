@@ -19,12 +19,16 @@ import {
   FaSignOutAlt,
   FaBars,
   FaTimes,
-  FaHome
+  FaHome,
+  FaSearch,
+  FaShieldAlt
 } from 'react-icons/fa';
 
 function readCurrentUser() {
   try {
-    return JSON.parse(localStorage.getItem('kaamCurrentUser') || 'null');
+    return JSON.parse(
+      localStorage.getItem('kaamCurrentUser') || 'null'
+    );
   } catch {
     return null;
   }
@@ -37,46 +41,89 @@ function DashboardLayout() {
   const [currentUser, setCurrentUser] = useState(readCurrentUser);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    if (!currentUser) {
-      navigate('/login');
-    }
-  }, [currentUser, navigate]);
+  const isAdmin =
+    currentUser?.role === 'admin' ||
+    currentUser?.activeMode === 'admin';
 
   const workerPaths = [
     '/worker-dashboard',
     '/worker-jobs',
     '/worker-offers',
     '/worker-earnings',
+    '/worker-payments',
     '/browse-jobs',
     '/send-offer'
   ];
 
   const isWorker =
-    workerPaths.includes(location.pathname) ||
-    (location.pathname === '/profile' &&
-      (currentUser?.activeMode || currentUser?.role) === 'worker');
+    !isAdmin &&
+    (
+      workerPaths.includes(location.pathname) ||
+      (
+        location.pathname === '/profile' &&
+        (currentUser?.activeMode || currentUser?.role) === 'worker'
+      )
+    );
 
-  const menuItems = isWorker
-    ? [
-        { title: 'Dashboard', path: '/worker-dashboard', icon: <FaHome /> },
-        { title: 'My Jobs', path: '/worker-jobs', icon: <FaBriefcase /> },
-        { title: 'Browse Jobs', path: '/browse-jobs', icon: <FaSearchIcon /> },
-        { title: 'My Offers', path: '/worker-offers', icon: <FaFileAlt /> },
-        { title: 'Earnings', path: '/worker-earnings', icon: <FaMoneyBillWave /> },
-        { title: 'My Profile', path: '/profile', icon: <FaUserCircle /> }
-      ]
-    : [
-        { title: 'Dashboard', path: '/client-dashboard', icon: <FaHome /> },
-        { title: 'Post a Task', path: '/post-task', icon: <FaPlus /> },
-        { title: 'My Tasks', path: '/client-tasks', icon: <FaClipboardList /> },
-        { title: 'Browse Workers', path: '/browse-workers', icon: <FaUsers /> },
-        { title: 'Received Offers', path: '/client-offers', icon: <FaFileAlt /> },
-        { title: 'My Profile', path: '/profile', icon: <FaUserCircle /> }
-      ];
+  useEffect(() => {
+    if (!currentUser) {
+      navigate('/login');
+      return;
+    }
+
+    if (isAdmin && !location.pathname.startsWith('/admin-')) {
+      navigate('/admin-dashboard');
+      return;
+    }
+
+    if (!isAdmin && location.pathname.startsWith('/admin-')) {
+      navigate(
+        isWorker ? '/worker-dashboard' : '/client-dashboard'
+      );
+    }
+  }, [currentUser, isAdmin, isWorker, location.pathname, navigate]);
+
+  const adminMenuItems = [
+    {
+      title: 'Dashboard',
+      path: '/admin-dashboard',
+      icon: <FaHome />
+    },
+    {
+      title: 'Manage Payments',
+      path: '/admin-payments',
+      icon: <FaMoneyBillWave />
+    }
+  ];
+
+  const workerMenuItems = [
+    { title: 'Dashboard', path: '/worker-dashboard', icon: <FaHome /> },
+    { title: 'My Jobs', path: '/worker-jobs', icon: <FaBriefcase /> },
+    { title: 'Browse Jobs', path: '/browse-jobs', icon: <FaSearch /> },
+    { title: 'My Offers', path: '/worker-offers', icon: <FaFileAlt /> },
+    { title: 'Payment Confirmation', path: '/worker-payments', icon: <FaMoneyBillWave /> },
+    { title: 'Earnings', path: '/worker-earnings', icon: <FaMoneyBillWave /> },
+    { title: 'My Profile', path: '/profile', icon: <FaUserCircle /> }
+  ];
+
+  const clientMenuItems = [
+    { title: 'Dashboard', path: '/client-dashboard', icon: <FaHome /> },
+    { title: 'Post a Task', path: '/post-task', icon: <FaPlus /> },
+    { title: 'My Tasks', path: '/client-tasks', icon: <FaClipboardList /> },
+    { title: 'Browse Workers', path: '/browse-workers', icon: <FaUsers /> },
+    { title: 'Received Offers', path: '/client-offers', icon: <FaFileAlt /> },
+    { title: 'My Payments', path: '/client-payments', icon: <FaMoneyBillWave /> },
+    { title: 'My Profile', path: '/profile', icon: <FaUserCircle /> }
+  ];
+
+  const menuItems = isAdmin
+    ? adminMenuItems
+    : isWorker
+      ? workerMenuItems
+      : clientMenuItems;
 
   function switchMode() {
-    if (!currentUser) return;
+    if (!currentUser || isAdmin) return;
 
     const newMode = isWorker ? 'client' : 'worker';
 
@@ -90,7 +137,15 @@ function DashboardLayout() {
       JSON.stringify(updatedUser)
     );
 
-    const users = JSON.parse(localStorage.getItem('kaamUsers') || '[]');
+    let users = [];
+
+    try {
+      users = JSON.parse(
+        localStorage.getItem('kaamUsers') || '[]'
+      );
+    } catch {
+      users = [];
+    }
 
     const updatedUsers = users.map(user =>
       user.email === currentUser.email
@@ -98,7 +153,10 @@ function DashboardLayout() {
         : user
     );
 
-    localStorage.setItem('kaamUsers', JSON.stringify(updatedUsers));
+    localStorage.setItem(
+      'kaamUsers',
+      JSON.stringify(updatedUsers)
+    );
 
     setCurrentUser(updatedUser);
     setMenuOpen(false);
@@ -130,6 +188,7 @@ function DashboardLayout() {
       <aside className={`dashboard-sidebar ${menuOpen ? 'show' : ''}`}>
         <div className="sidebar-brand">
           <h3>KAAM<span>.</span></h3>
+
           <button
             className="sidebar-close-btn"
             onClick={() => setMenuOpen(false)}
@@ -141,11 +200,18 @@ function DashboardLayout() {
 
         <div className="sidebar-user-info">
           <div className="sidebar-user-icon">
-            <FaUserCircle />
+            {isAdmin ? <FaShieldAlt /> : <FaUserCircle />}
           </div>
+
           <div>
             <h6>{currentUser.name}</h6>
-            <span>{isWorker ? 'Worker Account' : 'Client Account'}</span>
+            <span>
+              {isAdmin
+                ? 'Admin Account'
+                : isWorker
+                  ? 'Worker Account'
+                  : 'Client Account'}
+            </span>
           </div>
         </div>
 
@@ -162,22 +228,26 @@ function DashboardLayout() {
                 `sidebar-link ${isActive ? 'active' : ''}`
               }
             >
-              <span className="sidebar-link-icon">{item.icon}</span>
+              <span className="sidebar-link-icon">
+                {item.icon}
+              </span>
               <span>{item.title}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
-          <button
-            className="sidebar-link sidebar-action"
-            onClick={switchMode}
-          >
-            <span className="sidebar-link-icon">
-              <FaExchangeAlt />
-            </span>
-            Switch to {isWorker ? 'Client' : 'Worker'}
-          </button>
+          {!isAdmin && (
+            <button
+              className="sidebar-link sidebar-action"
+              onClick={switchMode}
+            >
+              <span className="sidebar-link-icon">
+                <FaExchangeAlt />
+              </span>
+              Switch to {isWorker ? 'Client' : 'Worker'}
+            </button>
+          )}
 
           <button
             className="sidebar-link sidebar-action logout-link"
@@ -203,8 +273,13 @@ function DashboardLayout() {
 
           <div>
             <h5 className="mb-1">
-              {isWorker ? 'Worker Dashboard' : 'Client Dashboard'}
+              {isAdmin
+                ? 'Admin Dashboard'
+                : isWorker
+                  ? 'Worker Dashboard'
+                  : 'Client Dashboard'}
             </h5>
+
             <p className="text-muted mb-0">
               Welcome, {currentUser.name}
             </p>
@@ -220,10 +295,6 @@ function DashboardLayout() {
       </main>
     </div>
   );
-}
-
-function FaSearchIcon() {
-  return <FaBriefcase />;
 }
 
 export default DashboardLayout;

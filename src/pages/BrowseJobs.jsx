@@ -40,14 +40,6 @@ function BrowseJobs() {
   const filteredJobs = jobs.filter((job) => {
     if (job.status !== 'Open') return false;
 
-    if (
-      currentUser?.email &&
-      job.clientEmail?.toLowerCase() ===
-        currentUser.email.toLowerCase()
-    ) {
-      return false;
-    }
-
     const title = (job.title || '').toLowerCase();
     const description = (job.description || '').toLowerCase();
     const searchText = search.trim().toLowerCase();
@@ -73,7 +65,6 @@ function BrowseJobs() {
         </p>
       </div>
 
-      {/* SEARCH AND CATEGORY FILTER */}
       <div className="row g-3 mb-4">
         <div className="col-md-8">
           <div className="input-group">
@@ -106,7 +97,6 @@ function BrowseJobs() {
         </div>
       </div>
 
-      {/* AVAILABLE TASKS */}
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h5 className="fw-bold mb-0">Available Tasks</h5>
 
@@ -117,58 +107,74 @@ function BrowseJobs() {
 
       {filteredJobs.length > 0 ? (
         <div className="row g-4">
-          {filteredJobs.map((job) => (
-            <div className="col-md-6 col-lg-4" key={job.id}>
-              <div className="card h-100 border-0 shadow-sm p-3">
+          {filteredJobs.map((job) => {
+            const isOwnTask =
+              job.clientEmail?.toLowerCase() ===
+              currentUser?.email?.toLowerCase();
 
-                <div className="d-flex justify-content-between mb-3">
-                  <span className="badge bg-success">
-                    Open
-                  </span>
+            return (
+              <div className="col-md-6 col-lg-4" key={job.id}>
+                <div className="card h-100 border-0 shadow-sm p-3">
 
-                  <FaBriefcase
-                    className="text-success"
-                    size={20}
-                  />
+                  <div className="d-flex justify-content-between mb-3">
+                    <span className={`badge ${isOwnTask ? 'bg-secondary' : 'bg-success'}`}>
+                      {isOwnTask ? 'Your Task' : 'Open'}
+                    </span>
+
+                    <FaBriefcase
+                      className="text-success"
+                      size={20}
+                    />
+                  </div>
+
+                  <h5 className="fw-bold">{job.title}</h5>
+
+                  <p className="text-muted small">
+                    {job.category}
+                  </p>
+
+                  <p>{job.description}</p>
+
+                  <hr />
+
+                  <p className="mb-2">
+                    <FaMoneyBillWave className="me-2 text-success" />
+                    <strong>
+                      PKR {Number(job.budget || 0).toLocaleString()}
+                    </strong>
+                  </p>
+
+                  <p className="mb-2">
+                    <FaCalendarAlt className="me-2 text-success" />
+                    Deadline: {job.deadline || 'Not specified'}
+                  </p>
+
+                  <p className="text-muted small mb-3">
+                    Posted by: {job.clientName || 'Client'}
+                  </p>
+
+                  {isOwnTask ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary w-100 mt-auto"
+                      disabled
+                    >
+                      Your Posted Task
+                    </button>
+                  ) : (
+                    <Link
+                      to="/send-offer"
+                      state={{ job }}
+                      className="btn btn-primary w-100 mt-auto"
+                    >
+                      View & Send Offer
+                    </Link>
+                  )}
+
                 </div>
-
-                <h5 className="fw-bold">{job.title}</h5>
-
-                <p className="text-muted small">
-                  {job.category}
-                </p>
-
-                <p>{job.description}</p>
-
-                <hr />
-
-                <p className="mb-2">
-                  <FaMoneyBillWave className="me-2 text-success" />
-                  <strong>
-                    PKR {Number(job.budget || 0).toLocaleString()}
-                  </strong>
-                </p>
-
-                <p className="mb-2">
-                  <FaCalendarAlt className="me-2 text-success" />
-                  Deadline: {job.deadline || 'Not specified'}
-                </p>
-
-                <p className="text-muted small mb-3">
-                  Posted by: {job.clientName || 'Client'}
-                </p>
-
-                <Link
-                  to="/send-offer"
-                  state={{ job }}
-                  className="btn btn-primary w-100 mt-auto"
-                >
-                  View & Send Offer
-                </Link>
-
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="text-center py-5">
