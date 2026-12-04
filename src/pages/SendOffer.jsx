@@ -1,10 +1,15 @@
 
 import { useState } from 'react';
+
 import { useLocation, useNavigate } from 'react-router-dom';
+
+import { FaArrowLeft } from 'react-icons/fa';
 
 function readStorage(key, fallback = []) {
   try {
-    return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+    return JSON.parse(
+      localStorage.getItem(key) || JSON.stringify(fallback)
+    );
   } catch {
     return fallback;
   }
@@ -15,6 +20,16 @@ function SendOffer() {
   const navigate = useNavigate();
 
   const job = location.state?.job;
+
+  const currentUser = readStorage('kaamCurrentUser', null);
+
+  const activeDashboard =
+    location.state?.from === '/client-dashboard' ||
+    location.state?.from === '/worker-dashboard'
+      ? location.state.from
+      : currentUser?.activeMode === 'client'
+        ? '/client-dashboard'
+        : '/worker-dashboard';
 
   const [offerData, setOfferData] = useState({
     amount: '',
@@ -28,11 +43,13 @@ function SendOffer() {
     return (
       <div className="container py-5 text-center">
         <h3>Job Not Selected</h3>
+
         <p className="text-muted">
           Please select a job before sending an offer.
         </p>
 
         <button
+          type="button"
           className="btn btn-primary"
           onClick={() => navigate('/browse-jobs')}
         >
@@ -55,15 +72,15 @@ function SendOffer() {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const currentUser = readStorage('kaamCurrentUser', null);
-
     if (!currentUser) {
       navigate('/login');
       return;
     }
 
     if (!currentUser.email) {
-      setError('Your account information is incomplete. Please log in again.');
+      setError(
+        'Your account information is incomplete. Please log in again.'
+      );
       return;
     }
 
@@ -71,12 +88,16 @@ function SendOffer() {
     const message = offerData.message.trim();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Please enter a valid offer amount greater than zero.');
+      setError(
+        'Please enter a valid offer amount greater than zero.'
+      );
       return;
     }
 
     if (message.length < 10) {
-      setError('Your cover message must contain at least 10 characters.');
+      setError(
+        'Your cover message must contain at least 10 characters.'
+      );
       return;
     }
 
@@ -87,7 +108,9 @@ function SendOffer() {
     );
 
     if (!latestJob || latestJob.status !== 'Open') {
-      setError('This task is no longer available. Please browse other jobs.');
+      setError(
+        'This task is no longer available. Please browse other jobs.'
+      );
       return;
     }
 
@@ -109,13 +132,17 @@ function SendOffer() {
         offer.workerEmail?.toLowerCase() ===
         currentUser.email.toLowerCase();
 
-      const activeOffer = ['Pending', 'Accepted'].includes(offer.status);
+      const activeOffer = ['Pending', 'Accepted'].includes(
+        offer.status
+      );
 
       return sameJob && sameWorker && activeOffer;
     });
 
     if (alreadySubmitted) {
-      setError('You have already submitted an active offer for this task.');
+      setError(
+        'You have already submitted an active offer for this task.'
+      );
       return;
     }
 
@@ -138,7 +165,9 @@ function SendOffer() {
       JSON.stringify([...offers, newOffer])
     );
 
-    setSuccess('Your offer has been submitted successfully!');
+    setSuccess(
+      'Your offer has been submitted successfully!'
+    );
 
     setOfferData({
       amount: '',
@@ -148,18 +177,48 @@ function SendOffer() {
 
   return (
     <div className="container py-5">
+
+      {/* BACK BUTTONS */}
+      <div className="d-flex flex-wrap gap-2 mb-4">
+        <button
+          type="button"
+          className="btn btn-outline-secondary"
+          onClick={() =>
+            navigate('/browse-jobs', {
+              state: { from: activeDashboard }
+            })
+          }
+        >
+          <FaArrowLeft className="me-2" />
+          Back to Browse Jobs
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-outline-secondary"
+          onClick={() => navigate(activeDashboard)}
+        >
+          Back to Dashboard
+        </button>
+      </div>
+
       <div className="row justify-content-center">
         <div className="col-lg-8">
 
+          {/* PAGE HEADER */}
           <div className="text-center mb-4">
             <h2 className="fw-bold">Send Your Offer</h2>
+
             <p className="text-muted">
               Submit your proposal to the client.
             </p>
           </div>
 
+          {/* JOB DETAILS */}
           <div className="card border-0 shadow-sm p-4 mb-4">
-            <h5 className="fw-bold">{job.title}</h5>
+            <h5 className="fw-bold">
+              {job.title}
+            </h5>
 
             <p className="text-muted mb-2">
               {job.category}
@@ -177,16 +236,20 @@ function SendOffer() {
             </p>
           </div>
 
+          {/* OFFER FORM */}
           <div className="card border-0 shadow-sm p-4">
 
             {success && (
               <div className="alert alert-success">
                 {success}
+
                 <div className="mt-3">
                   <button
                     type="button"
                     className="btn btn-success"
-                    onClick={() => navigate('/worker-dashboard')}
+                    onClick={() =>
+                      navigate('/worker-dashboard')
+                    }
                   >
                     Go to Worker Dashboard
                   </button>
@@ -201,6 +264,7 @@ function SendOffer() {
             )}
 
             <form onSubmit={handleSubmit}>
+
               <div className="mb-3">
                 <label className="form-label fw-semibold">
                   Your Offer Amount (PKR)
@@ -234,6 +298,7 @@ function SendOffer() {
                   onChange={handleChange}
                   required
                 />
+
                 <small className="text-muted">
                   Minimum 10 characters.
                 </small>
@@ -245,6 +310,7 @@ function SendOffer() {
               >
                 Submit Offer
               </button>
+
             </form>
           </div>
         </div>

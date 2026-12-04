@@ -23,9 +23,16 @@ function Login() {
       return;
     }
 
-    const users = JSON.parse(
-      localStorage.getItem('kaamUsers') || '[]'
-    );
+    let users = [];
+
+    try {
+      users = JSON.parse(
+        localStorage.getItem('kaamUsers') || '[]'
+      );
+    } catch {
+      setError('Unable to read account data. Please try again.');
+      return;
+    }
 
     const matchedUser = users.find(
       user =>
@@ -76,16 +83,21 @@ function Login() {
             Login to continue to your KAAM account.
           </p>
 
-          <form onSubmit={handleLogin}>
+          <form
+            onSubmit={handleLogin}
+            autoComplete="off"
+          >
             <label>Email Address</label>
 
             <div className="auth-input">
               <FaEnvelope />
               <input
                 type="email"
+                name="kaam-login-email"
                 placeholder="Enter your email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
+                autoComplete="new-password"
               />
             </div>
 
@@ -95,9 +107,11 @@ function Login() {
               <FaLock />
               <input
                 type="password"
+                name="kaam-login-password"
                 placeholder="Enter your password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
+                autoComplete="new-password"
               />
             </div>
 
@@ -107,7 +121,9 @@ function Login() {
               </Link>
             </div>
 
-            {error && <p className="auth-message">{error}</p>}
+            {error && (
+              <p className="auth-message">{error}</p>
+            )}
 
             <button
               type="submit"

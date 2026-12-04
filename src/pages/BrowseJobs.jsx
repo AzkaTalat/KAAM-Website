@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+
 import {
   FaSearch,
   FaBriefcase,
@@ -10,7 +11,9 @@ import {
 
 function readStorage(key, fallback = []) {
   try {
-    return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+    return JSON.parse(
+      localStorage.getItem(key) || JSON.stringify(fallback)
+    );
   } catch {
     return fallback;
   }
@@ -21,21 +24,26 @@ function BrowseJobs() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
 
+  const navigate = useNavigate();
   const currentUser = readStorage('kaamCurrentUser', null);
 
   useEffect(() => {
-    const savedTasks = readStorage('kaamTasks', []);
+    if (!currentUser?.email) {
+      navigate('/login');
+      return;
+    }
 
+    const savedTasks = readStorage('kaamTasks', []);
     setJobs(Array.isArray(savedTasks) ? savedTasks : []);
   }, []);
 
   const filteredJobs = jobs.filter((job) => {
     if (job.status !== 'Open') return false;
 
-    // Do not show the current user's own tasks.
     if (
       currentUser?.email &&
-      job.clientEmail?.toLowerCase() === currentUser.email.toLowerCase()
+      job.clientEmail?.toLowerCase() ===
+        currentUser.email.toLowerCase()
     ) {
       return false;
     }
@@ -56,13 +64,16 @@ function BrowseJobs() {
 
   return (
     <div className="container py-5">
+
       <div className="text-center mb-5">
         <h2 className="fw-bold">Browse Jobs</h2>
+
         <p className="text-muted">
           Explore available tasks and find work that matches your skills.
         </p>
       </div>
 
+      {/* SEARCH AND CATEGORY FILTER */}
       <div className="row g-3 mb-4">
         <div className="col-md-8">
           <div className="input-group">
@@ -95,8 +106,10 @@ function BrowseJobs() {
         </div>
       </div>
 
+      {/* AVAILABLE TASKS */}
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h5 className="fw-bold mb-0">Available Tasks</h5>
+
         <span className="text-muted">
           {filteredJobs.length} Jobs Found
         </span>
@@ -107,9 +120,16 @@ function BrowseJobs() {
           {filteredJobs.map((job) => (
             <div className="col-md-6 col-lg-4" key={job.id}>
               <div className="card h-100 border-0 shadow-sm p-3">
+
                 <div className="d-flex justify-content-between mb-3">
-                  <span className="badge bg-success">Open</span>
-                  <FaBriefcase className="text-success" size={20} />
+                  <span className="badge bg-success">
+                    Open
+                  </span>
+
+                  <FaBriefcase
+                    className="text-success"
+                    size={20}
+                  />
                 </div>
 
                 <h5 className="fw-bold">{job.title}</h5>
@@ -145,13 +165,17 @@ function BrowseJobs() {
                 >
                   View & Send Offer
                 </Link>
+
               </div>
             </div>
           ))}
         </div>
       ) : (
         <div className="text-center py-5">
-          <FaBriefcase size={40} className="text-muted mb-3" />
+          <FaBriefcase
+            size={40}
+            className="text-muted mb-3"
+          />
 
           <h5>No Jobs Found</h5>
 
@@ -161,6 +185,7 @@ function BrowseJobs() {
 
           {search || category !== 'All' ? (
             <button
+              type="button"
               className="btn btn-outline-secondary"
               onClick={() => {
                 setSearch('');
@@ -172,6 +197,7 @@ function BrowseJobs() {
           ) : null}
         </div>
       )}
+
     </div>
   );
 }

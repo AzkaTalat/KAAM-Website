@@ -1,59 +1,107 @@
+
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+
 import {
   FaUsers,
   FaSearch,
   FaUserCircle,
-  FaEnvelope
+  FaEnvelope,
+  FaMapMarkerAlt,
+  FaInfoCircle,
+  FaTools,
+  FaAward
 } from 'react-icons/fa';
 
 function BrowseWorkers() {
   const [workers, setWorkers] = useState([]);
   const [search, setSearch] = useState('');
 
+  const navigate = useNavigate();
+
+  const currentUser = (() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem('kaamCurrentUser') || 'null'
+      );
+    } catch {
+      return null;
+    }
+  })();
+
   useEffect(() => {
-    const currentUser = JSON.parse(
-      localStorage.getItem('kaamCurrentUser') || 'null'
-    );
+    if (!currentUser?.email) {
+      navigate('/login');
+      return;
+    }
 
-    const users = JSON.parse(
-      localStorage.getItem('kaamUsers') || '[]'
-    );
+    try {
+      const storedUsers = JSON.parse(
+        localStorage.getItem('kaamUsers') || '[]'
+      );
 
-    const availableWorkers = users.filter(
-      (user) =>
-        user.email?.toLowerCase() !==
-        currentUser?.email?.toLowerCase()
-    );
+      const users = Array.isArray(storedUsers)
+        ? storedUsers
+        : [];
 
-    setWorkers(availableWorkers);
-  }, []);
+      const availableWorkers = users.filter((user) => {
+        const isCurrentUser =
+          user.email?.toLowerCase() ===
+          currentUser.email?.toLowerCase();
+
+        const activeMode = user.activeMode || user.role || 'client';
+
+        return !isCurrentUser && activeMode === 'worker';
+      });
+
+      setWorkers(availableWorkers);
+    } catch {
+      setWorkers([]);
+    }
+  }, [navigate, currentUser?.email]);
 
   const filteredWorkers = workers.filter((worker) => {
-    const name = worker.name || '';
-    const email = worker.email || '';
+    const skills = Array.isArray(worker.skills)
+      ? worker.skills.join(' ')
+      : worker.skills || '';
 
-    return (
-      name.toLowerCase().includes(search.toLowerCase()) ||
-      email.toLowerCase().includes(search.toLowerCase())
-    );
+    const searchableText = [
+      worker.name,
+      worker.email,
+      worker.location,
+      worker.bio,
+      skills,
+      worker.experience
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return searchableText.includes(search.toLowerCase());
   });
 
   return (
     <div className="container py-5">
+
+      {/* PAGE HEADER */}
       <div className="text-center mb-5">
-        <FaUsers size={40} className="mb-3" />
+        <FaUsers
+          size={40}
+          className="mb-3"
+          style={{ color: '#0F9D6A' }}
+        />
 
         <h2 className="fw-bold">Browse Workers</h2>
 
         <p className="text-muted">
-          Find registered KAAM members for your tasks.
+          Find skilled workers for your tasks.
         </p>
       </div>
 
+      {/* SEARCH */}
       <div className="row justify-content-center mb-4">
         <div className="col-md-8">
           <div className="input-group">
+
             <span className="input-group-text">
               <FaSearch />
             </span>
@@ -61,67 +109,153 @@ function BrowseWorkers() {
             <input
               type="text"
               className="form-control"
-              placeholder="Search by name or email..."
+              placeholder="Search by name, email, location or skills..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+
           </div>
         </div>
       </div>
 
+      {/* WORKERS LIST */}
       {filteredWorkers.length === 0 ? (
         <div className="text-center py-5">
-          <FaUsers size={45} className="text-muted mb-3" />
+
+          <FaUsers
+            size={45}
+            className="text-muted mb-3"
+          />
 
           <h5>No Workers Found</h5>
 
           <p className="text-muted">
-            No registered members match your search.
+            No available workers match your search.
           </p>
 
-          <Link
-            to="/client-dashboard"
-            className="btn btn-primary mt-2"
-          >
-            Back to Dashboard
-          </Link>
         </div>
       ) : (
         <div className="row g-4">
-          {filteredWorkers.map((worker, index) => (
-            <div className="col-md-6 col-lg-4" key={worker.email || index}>
-              <div className="card border-0 shadow-sm h-100 p-4">
-                <div className="text-center">
-                  <FaUserCircle
-                    size={65}
-                    className="mb-3"
-                  />
 
-                  <h5 className="fw-bold">
-                    {worker.name || 'KAAM Member'}
-                  </h5>
+          {filteredWorkers.map((worker, index) => {
 
-                  <p className="text-muted mb-2">
-                    Registered KAAM User
-                  </p>
+            const skills = Array.isArray(worker.skills)
+              ? worker.skills
+              : typeof worker.skills === 'string'
+                ? worker.skills.split(',').map(skill => skill.trim()).filter(Boolean)
+                : [];
 
-                  <div className="small text-muted">
-                    <FaEnvelope className="me-2" />
-                    {worker.email}
+            return (
+              <div
+                className="col-md-6 col-lg-4"
+                key={worker.email || index}
+              >
+                <div className="card border-0 shadow-sm rounded-4 h-100 p-4">
+
+                  {/* WORKER DETAILS */}
+                  <div className="text-center">
+
+                    <FaUserCircle
+                      size={65}
+                      className="mb-3"
+                      style={{ color: '#0F9D6A' }}
+                    />
+
+                    <h5 className="fw-bold">
+                      {worker.name || 'KAAM Worker'}
+                    </h5>
+
+                    <p className="text-muted mb-2">
+                      Professional KAAM Worker
+                    </p>
+
+                    <div className="small text-muted mb-2">
+                      <FaEnvelope className="me-2" />
+                      {worker.email}
+                    </div>
+
+                    {worker.location && (
+                      <div className="small text-muted">
+                        <FaMapMarkerAlt className="me-2" />
+                        {worker.location}
+                      </div>
+                    )}
+
                   </div>
+
+                  <hr />
+
+                  {/* BIO */}
+                  <div className="mb-3">
+                    <h6 className="fw-bold">
+                      <FaInfoCircle
+                        className="me-2"
+                        style={{ color: '#0F9D6A' }}
+                      />
+                      About
+                    </h6>
+
+                    <p className="text-muted small mb-0">
+                      {worker.bio || 'No profile bio added yet.'}
+                    </p>
+                  </div>
+
+                  {/* SKILLS */}
+                  <div className="mb-3">
+                    <h6 className="fw-bold">
+                      <FaTools
+                        className="me-2"
+                        style={{ color: '#0F9D6A' }}
+                      />
+                      Skills
+                    </h6>
+
+                    {skills.length > 0 ? (
+                      <div className="d-flex flex-wrap gap-2">
+                        {skills.map((skill, skillIndex) => (
+                          <span
+                            key={skillIndex}
+                            className="badge rounded-pill"
+                            style={{
+                              background: '#E8F5EE',
+                              color: '#0F9D6A',
+                              padding: '8px 12px'
+                            }}
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-muted small mb-0">
+                        Skills not added yet.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* EXPERIENCE */}
+                  <div className="mt-auto">
+                    <h6 className="fw-bold">
+                      <FaAward
+                        className="me-2"
+                        style={{ color: '#0F9D6A' }}
+                      />
+                      Experience
+                    </h6>
+
+                    <p className="text-muted small mb-0">
+                      {worker.experience || 'Not specified'}
+                    </p>
+                  </div>
+
                 </div>
-
-                <hr />
-
-                <p className="text-muted small text-center">
-                  Worker profile details can be added
-                  when the profile module is implemented.
-                </p>
               </div>
-            </div>
-          ))}
+            );
+          })}
+
         </div>
       )}
+
     </div>
   );
 }

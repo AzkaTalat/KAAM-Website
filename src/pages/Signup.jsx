@@ -32,14 +32,25 @@ function Signup() {
       return;
     }
 
-    const users = JSON.parse(
-      localStorage.getItem('kaamUsers') || '[]'
-    );
+    let users = [];
+
+    try {
+      users = JSON.parse(
+        localStorage.getItem('kaamUsers') || '[]'
+      );
+
+      if (!Array.isArray(users)) {
+        users = [];
+      }
+    } catch {
+      setError('Unable to access account data. Please try again.');
+      return;
+    }
 
     const cleanEmail = email.trim().toLowerCase();
 
     const existingUser = users.find(
-      user => user.email.toLowerCase() === cleanEmail
+      user => user.email?.toLowerCase() === cleanEmail
     );
 
     if (existingUser) {
@@ -58,7 +69,9 @@ function Signup() {
 
     localStorage.setItem('kaamUsers', JSON.stringify(users));
 
-    setSuccess('Account created successfully! Redirecting to login...');
+    setSuccess(
+      'Account created successfully! Redirecting to login...'
+    );
 
     setTimeout(() => {
       navigate('/login');
@@ -81,16 +94,21 @@ function Signup() {
             One account for hiring and finding work.
           </p>
 
-          <form onSubmit={handleSignup}>
+          <form
+            onSubmit={handleSignup}
+            autoComplete="off"
+          >
             <label>Full Name</label>
 
             <div className="auth-input">
               <FaUser />
               <input
                 type="text"
+                name="kaam-signup-name"
                 placeholder="Enter your full name"
                 value={name}
                 onChange={e => setName(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -100,9 +118,11 @@ function Signup() {
               <FaEnvelope />
               <input
                 type="email"
+                name="kaam-signup-email"
                 placeholder="Enter your email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -112,14 +132,21 @@ function Signup() {
               <FaLock />
               <input
                 type="password"
+                name="kaam-signup-password"
                 placeholder="Create a password (min. 6 characters)"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
+                autoComplete="new-password"
               />
             </div>
 
-            {error && <p className="auth-message">{error}</p>}
-            {success && <p className="auth-success">{success}</p>}
+            {error && (
+              <p className="auth-message">{error}</p>
+            )}
+
+            {success && (
+              <p className="auth-success">{success}</p>
+            )}
 
             <button
               type="submit"

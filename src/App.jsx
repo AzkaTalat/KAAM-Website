@@ -1,8 +1,9 @@
 
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Outlet } from 'react-router-dom';
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import DashboardLayout from './components/DashboardLayout';
 
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -10,37 +11,62 @@ import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
 
 import ClientDashboard from './pages/ClientDashboard';
+import ClientTasks from './pages/ClientTasks';
+import ClientOffers from './pages/ClientOffers';
+
 import WorkerDashboard from './pages/WorkerDashboard';
+import WorkerJobs from './pages/WorkerJobs';
+import WorkerOffers from './pages/WorkerOffers';
+import WorkerEarnings from './pages/WorkerEarnings';
+
 import PostTask from './pages/PostTask';
 import BrowseJobs from './pages/BrowseJobs';
-import SendOffer from './pages/SendOffer';
 import BrowseWorkers from './pages/BrowseWorkers';
+import SendOffer from './pages/SendOffer';
+import Profile from './pages/Profile';
 
-function App() {
+function PublicLayout() {
   return (
     <>
       <Navbar />
+      <Outlet />
+      <Footer />
+    </>
+  );
+}
 
-      <Routes>
+function App() {
+  return (
+    <Routes>
+      {/* Public Website Pages */}
+      <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        <Route
-          path="/forgot-password"
-          element={<ForgotPassword />}
-        />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+      </Route>
 
+      {/* Dashboard Pages */}
+      <Route element={<DashboardLayout />}>
+        {/* Client */}
         <Route path="/client-dashboard" element={<ClientDashboard />} />
-        <Route path="/worker-dashboard" element={<WorkerDashboard />} />
-
+        <Route path="/client-tasks" element={<ClientTasks />} />
+        <Route path="/client-offers" element={<ClientOffers />} />
         <Route path="/post-task" element={<PostTask />} />
+        <Route path="/browse-workers" element={<BrowseWorkers />} />
+
+        {/* Worker */}
+        <Route path="/worker-dashboard" element={<WorkerDashboard />} />
+        <Route path="/worker-jobs" element={<WorkerJobs />} />
+        <Route path="/worker-offers" element={<WorkerOffers />} />
+        <Route path="/worker-earnings" element={<WorkerEarnings />} />
         <Route path="/browse-jobs" element={<BrowseJobs />} />
         <Route path="/send-offer" element={<SendOffer />} />
-        <Route path="/browse-workers" element={<BrowseWorkers />} />
-      </Routes>
 
-      <Footer />
-    </>
+        {/* Shared */}
+        <Route path="/profile" element={<Profile />} />
+      </Route>
+    </Routes>
   );
 }
 
