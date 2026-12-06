@@ -5,25 +5,34 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import DashboardLayout from './components/DashboardLayout';
 
+// Public Pages
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
+import About from './pages/About';
+import Contact from './pages/Contact';
+import Services from './pages/Services';
 
+// Client Pages
 import ClientDashboard from './pages/ClientDashboard';
 import ClientTasks from './pages/ClientTasks';
 import ClientOffers from './pages/ClientOffers';
 import ClientPayments from './pages/ClientPayments';
 
+// Worker Pages
 import WorkerDashboard from './pages/WorkerDashboard';
 import WorkerJobs from './pages/WorkerJobs';
 import WorkerOffers from './pages/WorkerOffers';
 import WorkerEarnings from './pages/WorkerEarnings';
 import WorkerPayments from './pages/WorkerPayments';
+import WorkerReviews from './pages/WorkerReviews';
 
+// Admin Pages
 import AdminDashboard from './pages/AdminDashboard';
 import AdminPayments from './pages/AdminPayments';
 
+// Shared Pages
 import PostTask from './pages/PostTask';
 import BrowseJobs from './pages/BrowseJobs';
 import BrowseWorkers from './pages/BrowseWorkers';
@@ -43,15 +52,16 @@ function PublicLayout() {
 function App() {
   return (
     <Routes>
-      {/* Public Website Pages */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/services" element={<Services />} />
       </Route>
 
-      {/* Dashboard Pages */}
       <Route element={<DashboardLayout />}>
         {/* Client */}
         <Route path="/client-dashboard" element={<ClientDashboard />} />
@@ -67,6 +77,7 @@ function App() {
         <Route path="/worker-offers" element={<WorkerOffers />} />
         <Route path="/worker-earnings" element={<WorkerEarnings />} />
         <Route path="/worker-payments" element={<WorkerPayments />} />
+        <Route path="/worker-reviews" element={<WorkerReviews />} />
         <Route path="/browse-jobs" element={<BrowseJobs />} />
         <Route path="/send-offer" element={<SendOffer />} />
 

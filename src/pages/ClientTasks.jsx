@@ -7,13 +7,16 @@ import {
   FaTimes,
   FaCheck,
   FaBan,
-  FaArrowLeft
+  FaArrowLeft,
+  FaStar
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
+import ReviewForm from '../components/ReviewForm';
 
 function readStorage(key) {
   try {
-    return JSON.parse(localStorage.getItem(key)) || [];
+    const data = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -22,12 +25,18 @@ function readStorage(key) {
 function ClientTasks() {
   const navigate = useNavigate();
 
-  const currentUser = JSON.parse(
-    localStorage.getItem('kaamCurrentUser') || 'null'
-  );
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('kaamCurrentUser') || 'null');
+    } catch {
+      return null;
+    }
+  })();
 
   const [tasks, setTasks] = useState([]);
   const [editingTask, setEditingTask] = useState(null);
+  const [reviewTask, setReviewTask] = useState(null);
+  const [reviews, setReviews] = useState([]);
   const [editForm, setEditForm] = useState({
     title: '',
     category: '',
@@ -44,16 +53,26 @@ function ClientTasks() {
     }
 
     loadTasks();
+    setReviews(readStorage('kaamReviews'));
   }, []);
 
   function loadTasks() {
     const allTasks = readStorage('kaamTasks');
 
     const myTasks = allTasks.filter(
-      task => task.clientEmail === currentUser?.email
+      task =>
+        task.clientEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
     );
 
     setTasks(myTasks);
+  }
+
+  function hasReviewed(taskId) {
+    return reviews.some(
+      review =>
+        String(review.taskId) === String(taskId) &&
+        review.clientEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
+    );
   }
 
   function startEditing(task) {
@@ -63,7 +82,6 @@ function ClientTasks() {
     }
 
     setEditingTask(task.id);
-
     setEditForm({
       title: task.title || '',
       category: task.category || '',
@@ -71,7 +89,6 @@ function ClientTasks() {
       budget: task.budget || '',
       deadline: task.deadline || ''
     });
-
     setMessage('');
   }
 
@@ -110,7 +127,6 @@ function ClientTasks() {
     );
 
     localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
-
     setEditingTask(null);
     setMessage('Task updated successfully!');
     loadTasks();
@@ -129,7 +145,6 @@ function ClientTasks() {
     localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
 
     const allOffers = readStorage('kaamOffers');
-
     const updatedOffers = allOffers.map(offer =>
       offer.jobId === taskId && offer.status === 'Pending'
         ? { ...offer, status: 'Rejected' }
@@ -165,7 +180,6 @@ function ClientTasks() {
 
     if (newStatus === 'Cancelled') {
       const allOffers = readStorage('kaamOffers');
-
       const updatedOffers = allOffers.map(offer =>
         offer.jobId === taskId && offer.status === 'Pending'
           ? { ...offer, status: 'Rejected' }
@@ -177,6 +191,12 @@ function ClientTasks() {
 
     setMessage(`Task marked as ${newStatus}.`);
     loadTasks();
+  }
+
+  function handleReviewSubmitted() {
+    setReviews(readStorage('kaamReviews'));
+    setReviewTask(null);
+    setMessage('Your review has been submitted successfully!');
   }
 
   return (
@@ -293,6 +313,15 @@ function ClientTasks() {
         </div>
       )}
 
+      {reviewTask && (
+        <ReviewForm
+          task={reviewTask}
+          currentUser={currentUser}
+          onClose={() => setReviewTask(null)}
+          onSubmitted={handleReviewSubmitted}
+        />
+      )}
+
       {tasks.length === 0 ? (
         <div className="dashboard-section text-center py-5">
           <h5 className="fw-bold">No Tasks Posted Yet</h5>
@@ -328,16 +357,18 @@ function ClientTasks() {
                       <div className="small text-muted">
                         {task.description}
                       </div>
+                      {task.assignedWorkerName && (
+                        <div className="small text-muted mt-1">
+                          Worker: {task.assignedWorkerName}
+                        </div>
+                      )}
                     </td>
 
                     <td>{task.category}</td>
-
                     <td>Rs. {Number(task.budget).toLocaleString()}</td>
 
                     <td>
-                      <span className="task-status">
-                        {task.status}
-                      </span>
+                      <span className="task-status">{task.status}</span>
                     </td>
 
                     <td>
@@ -365,26 +396,38 @@ function ClientTasks() {
                         {task.status === 'In Progress' && (
                           <button
                             className="btn btn-sm btn-success"
-                            onClick={() =>
-                              updateTaskStatus(task.id, 'Completed')
-                            }
+                            onClick={() => updateTaskStatus(task.id, 'Completed')}
                           >
                             <FaCheck className="me-1" />
                             Complete
                           </button>
                         )}
 
-                        {(task.status === 'Open' ||
-                          task.status === 'In Progress') && (
+                        {(task.status === 'Open' || task.status === 'In Progress') && (
                           <button
                             className="btn btn-sm btn-outline-secondary"
                             title="Cancel Task"
-                            onClick={() =>
-                              updateTaskStatus(task.id, 'Cancelled')
-                            }
+                            onClick={() => updateTaskStatus(task.id, 'Cancelled')}
                           >
                             <FaBan />
                           </button>
+                        )}
+
+                        {task.status === 'Completed' && task.assignedWorkerEmail && (
+                          hasReviewed(task.id) ? (
+                            <span className="badge rounded-pill text-bg-success align-self-center">
+                              <FaCheck className="me-1" />
+                              Reviewed
+                            </span>
+                          ) : (
+                            <button
+                              className="btn btn-sm btn-outline-success"
+                              onClick={() => setReviewTask(task)}
+                            >
+                              <FaStar className="me-1" />
+                              Rate Worker
+                            </button>
+                          )
                         )}
                       </div>
                     </td>

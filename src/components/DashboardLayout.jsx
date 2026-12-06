@@ -21,16 +21,15 @@ import {
   FaTimes,
   FaHome,
   FaSearch,
-  FaShieldAlt
+  FaShieldAlt,
+  FaStar
 } from 'react-icons/fa';
 
 import NotificationBell from './NotificationBell';
 
 function readCurrentUser() {
   try {
-    return JSON.parse(
-      localStorage.getItem('kaamCurrentUser') || 'null'
-    );
+    return JSON.parse(localStorage.getItem('kaamCurrentUser') || 'null');
   } catch {
     return null;
   }
@@ -53,6 +52,7 @@ function DashboardLayout() {
     '/worker-offers',
     '/worker-earnings',
     '/worker-payments',
+    '/worker-reviews',
     '/browse-jobs',
     '/send-offer'
   ];
@@ -79,23 +79,13 @@ function DashboardLayout() {
     }
 
     if (!isAdmin && location.pathname.startsWith('/admin-')) {
-      navigate(
-        isWorker ? '/worker-dashboard' : '/client-dashboard'
-      );
+      navigate(isWorker ? '/worker-dashboard' : '/client-dashboard');
     }
   }, [currentUser, isAdmin, isWorker, location.pathname, navigate]);
 
   const adminMenuItems = [
-    {
-      title: 'Dashboard',
-      path: '/admin-dashboard',
-      icon: <FaHome />
-    },
-    {
-      title: 'Manage Payments',
-      path: '/admin-payments',
-      icon: <FaMoneyBillWave />
-    }
+    { title: 'Dashboard', path: '/admin-dashboard', icon: <FaHome /> },
+    { title: 'Manage Payments', path: '/admin-payments', icon: <FaMoneyBillWave /> }
   ];
 
   const workerMenuItems = [
@@ -105,6 +95,7 @@ function DashboardLayout() {
     { title: 'My Offers', path: '/worker-offers', icon: <FaFileAlt /> },
     { title: 'Payment Confirmation', path: '/worker-payments', icon: <FaMoneyBillWave /> },
     { title: 'Earnings', path: '/worker-earnings', icon: <FaMoneyBillWave /> },
+    { title: 'My Reviews', path: '/worker-reviews', icon: <FaStar /> },
     { title: 'My Profile', path: '/profile', icon: <FaUserCircle /> }
   ];
 
@@ -134,40 +125,28 @@ function DashboardLayout() {
       activeMode: newMode
     };
 
-    localStorage.setItem(
-      'kaamCurrentUser',
-      JSON.stringify(updatedUser)
-    );
+    localStorage.setItem('kaamCurrentUser', JSON.stringify(updatedUser));
 
     let users = [];
 
     try {
-      users = JSON.parse(
-        localStorage.getItem('kaamUsers') || '[]'
-      );
+      users = JSON.parse(localStorage.getItem('kaamUsers') || '[]');
     } catch {
       users = [];
     }
 
     const updatedUsers = users.map(user =>
-      user.email === currentUser.email
+      user.email?.toLowerCase() === currentUser.email?.toLowerCase()
         ? { ...user, activeMode: newMode }
         : user
     );
 
-    localStorage.setItem(
-      'kaamUsers',
-      JSON.stringify(updatedUsers)
-    );
+    localStorage.setItem('kaamUsers', JSON.stringify(updatedUsers));
 
     setCurrentUser(updatedUser);
     setMenuOpen(false);
 
-    navigate(
-      newMode === 'worker'
-        ? '/worker-dashboard'
-        : '/client-dashboard'
-    );
+    navigate(newMode === 'worker' ? '/worker-dashboard' : '/client-dashboard');
   }
 
   function handleLogout() {
@@ -230,9 +209,7 @@ function DashboardLayout() {
                 `sidebar-link ${isActive ? 'active' : ''}`
               }
             >
-              <span className="sidebar-link-icon">
-                {item.icon}
-              </span>
+              <span className="sidebar-link-icon">{item.icon}</span>
               <span>{item.title}</span>
             </NavLink>
           ))}
@@ -244,9 +221,7 @@ function DashboardLayout() {
               className="sidebar-link sidebar-action"
               onClick={switchMode}
             >
-              <span className="sidebar-link-icon">
-                <FaExchangeAlt />
-              </span>
+              <span className="sidebar-link-icon"><FaExchangeAlt /></span>
               Switch to {isWorker ? 'Client' : 'Worker'}
             </button>
           )}
@@ -255,9 +230,7 @@ function DashboardLayout() {
             className="sidebar-link sidebar-action logout-link"
             onClick={handleLogout}
           >
-            <span className="sidebar-link-icon">
-              <FaSignOutAlt />
-            </span>
+            <span className="sidebar-link-icon"><FaSignOutAlt /></span>
             Log Out
           </button>
         </div>
@@ -273,7 +246,7 @@ function DashboardLayout() {
             <FaBars />
           </button>
 
-          <div>
+          <div className="dashboard-header-title">
             <h5 className="mb-1">
               {isAdmin
                 ? 'Admin Dashboard'
@@ -287,11 +260,21 @@ function DashboardLayout() {
             </p>
           </div>
 
-          <NotificationBell currentUser={currentUser} />
+          <div
+            className="dashboard-header-actions"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '18px',
+              marginLeft: 'auto'
+            }}
+          >
+            <NotificationBell currentUser={currentUser} />
 
-          <div className="dashboard-header-user">
-            <FaUserCircle />
-            <span>{currentUser.name}</span>
+            <div className="dashboard-header-user">
+              <FaUserCircle />
+              <span>{currentUser.name}</span>
+            </div>
           </div>
         </header>
 
