@@ -37,6 +37,7 @@ import PostTask from './pages/PostTask';
 import BrowseJobs from './pages/BrowseJobs';
 import BrowseWorkers from './pages/BrowseWorkers';
 import SendOffer from './pages/SendOffer';
+import JobDetails from './pages/JobDetails';
 import Profile from './pages/Profile';
 
 function PublicLayout() {
@@ -79,6 +80,7 @@ function App() {
         <Route path="/worker-payments" element={<WorkerPayments />} />
         <Route path="/worker-reviews" element={<WorkerReviews />} />
         <Route path="/browse-jobs" element={<BrowseJobs />} />
+        <Route path="/job-details/:jobId" element={<JobDetails />} />
         <Route path="/send-offer" element={<SendOffer />} />
 
         {/* Admin */}

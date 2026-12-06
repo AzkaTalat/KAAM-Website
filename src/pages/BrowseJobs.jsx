@@ -6,7 +6,8 @@ import {
   FaSearch,
   FaBriefcase,
   FaCalendarAlt,
-  FaMoneyBillWave
+  FaMoneyBillWave,
+  FaMapMarkerAlt
 } from 'react-icons/fa';
 
 function readStorage(key, fallback = []) {
@@ -35,7 +36,7 @@ function BrowseJobs() {
 
     const savedTasks = readStorage('kaamTasks', []);
     setJobs(Array.isArray(savedTasks) ? savedTasks : []);
-  }, []);
+  }, [navigate, currentUser?.email]);
 
   const filteredJobs = jobs.filter((job) => {
     if (job.status !== 'Open') return false;
@@ -56,10 +57,8 @@ function BrowseJobs() {
 
   return (
     <div className="container py-5">
-
       <div className="text-center mb-5">
         <h2 className="fw-bold">Browse Jobs</h2>
-
         <p className="text-muted">
           Explore available tasks and find work that matches your skills.
         </p>
@@ -99,7 +98,6 @@ function BrowseJobs() {
 
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h5 className="fw-bold mb-0">Available Tasks</h5>
-
         <span className="text-muted">
           {filteredJobs.length} Jobs Found
         </span>
@@ -115,25 +113,25 @@ function BrowseJobs() {
             return (
               <div className="col-md-6 col-lg-4" key={job.id}>
                 <div className="card h-100 border-0 shadow-sm p-3">
-
                   <div className="d-flex justify-content-between mb-3">
                     <span className={`badge ${isOwnTask ? 'bg-secondary' : 'bg-success'}`}>
                       {isOwnTask ? 'Your Task' : 'Open'}
                     </span>
 
-                    <FaBriefcase
-                      className="text-success"
-                      size={20}
-                    />
+                    <FaBriefcase className="text-success" size={20} />
                   </div>
 
                   <h5 className="fw-bold">{job.title}</h5>
 
-                  <p className="text-muted small">
+                  <p className="text-muted small mb-2">
                     {job.category}
                   </p>
 
-                  <p>{job.description}</p>
+                  <p className="text-muted">
+                    {(job.description || '').length > 110
+                      ? `${job.description.slice(0, 110)}...`
+                      : job.description}
+                  </p>
 
                   <hr />
 
@@ -149,28 +147,22 @@ function BrowseJobs() {
                     Deadline: {job.deadline || 'Not specified'}
                   </p>
 
+                  <p className="mb-3">
+                    <FaMapMarkerAlt className="me-2 text-success" />
+                    {job.location || 'Location not specified'}
+                  </p>
+
                   <p className="text-muted small mb-3">
                     Posted by: {job.clientName || 'Client'}
                   </p>
 
-                  {isOwnTask ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary w-100 mt-auto"
-                      disabled
-                    >
-                      Your Posted Task
-                    </button>
-                  ) : (
-                    <Link
-                      to="/send-offer"
-                      state={{ job }}
-                      className="btn btn-primary w-100 mt-auto"
-                    >
-                      View & Send Offer
-                    </Link>
-                  )}
-
+                  <Link
+                    to={`/job-details/${job.id}`}
+                    state={{ job }}
+                    className="btn btn-primary w-100 mt-auto"
+                  >
+                    View Details
+                  </Link>
                 </div>
               </div>
             );
@@ -178,10 +170,7 @@ function BrowseJobs() {
         </div>
       ) : (
         <div className="text-center py-5">
-          <FaBriefcase
-            size={40}
-            className="text-muted mb-3"
-          />
+          <FaBriefcase size={40} className="text-muted mb-3" />
 
           <h5>No Jobs Found</h5>
 
@@ -203,7 +192,6 @@ function BrowseJobs() {
           ) : null}
         </div>
       )}
-
     </div>
   );
 }

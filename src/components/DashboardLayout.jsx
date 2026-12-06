@@ -57,10 +57,14 @@ function DashboardLayout() {
     '/send-offer'
   ];
 
+  const isJobDetailsPage =
+    location.pathname.startsWith('/job-details/');
+
   const isWorker =
     !isAdmin &&
     (
       workerPaths.includes(location.pathname) ||
+      isJobDetailsPage ||
       (
         location.pathname === '/profile' &&
         (currentUser?.activeMode || currentUser?.role) === 'worker'
