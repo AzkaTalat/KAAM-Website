@@ -12,6 +12,8 @@ function PostTask() {
     title: '',
     category: '',
     description: '',
+    requiredSkills: '',
+    location: '',
     budget: '',
     deadline: ''
   });
@@ -41,9 +43,15 @@ function PostTask() {
       localStorage.getItem('kaamTasks') || '[]'
     );
 
+    const skillsArray = formData.requiredSkills
+      .split(',')
+      .map(skill => skill.trim())
+      .filter(skill => skill.length > 0);
+
     const newTask = {
       id: Date.now(),
       ...formData,
+      requiredSkills: skillsArray,
       budget: Number(formData.budget),
       clientEmail: currentUser.email,
       clientName: currentUser.name,
@@ -56,7 +64,6 @@ function PostTask() {
       JSON.stringify([...tasks, newTask])
     );
 
-    // Notify Admin about the new task
     addNotification({
       recipientEmail: 'admin@kaam.com',
       title: 'New Task Posted',
@@ -70,6 +77,8 @@ function PostTask() {
       title: '',
       category: '',
       description: '',
+      requiredSkills: '',
+      location: '',
       budget: '',
       deadline: ''
     });
@@ -142,6 +151,40 @@ function PostTask() {
                   rows="5"
                   placeholder="Explain what you need..."
                   value={formData.description}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+
+              <div className="mb-3">
+                <label className="form-label fw-semibold">
+                  Required Skills
+                </label>
+                <input
+                  type="text"
+                  name="requiredSkills"
+                  className="form-control"
+                  placeholder="e.g. Web Design, HTML, CSS"
+                  value={formData.requiredSkills}
+                  onChange={handleChange}
+                  required
+                />
+                <small className="text-muted">
+                  Enter skills separated by commas.
+                </small>
+              </div>
+
+              {/* Location Field */}
+              <div className="mb-3">
+                <label className="form-label fw-semibold">
+                  Task Location
+                </label>
+                <input
+                  type="text"
+                  name="location"
+                  className="form-control"
+                  placeholder="e.g. Lahore, Johar Town"
+                  value={formData.location}
                   onChange={handleChange}
                   required
                 />
