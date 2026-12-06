@@ -5,6 +5,7 @@ import {
   FaTimes
 } from 'react-icons/fa';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { addNotification } from '../utils/notifications';
 
 function readStorage(key) {
   try {
@@ -134,6 +135,31 @@ function ClientOffers() {
         JSON.stringify(updatedOffers)
       );
 
+      // Notify the worker whose offer was accepted.
+      addNotification({
+        recipientEmail: selectedOffer.workerEmail,
+        title: 'Offer Accepted!',
+        message: `Your offer for "${selectedOffer.jobTitle}" has been accepted by the client. You have been assigned this task.`,
+        type: 'offer'
+      });
+
+      // Notify other workers whose pending offers were rejected.
+      allOffers.forEach(offer => {
+        const isOtherPendingOffer =
+          String(offer.jobId) === String(selectedOffer.jobId) &&
+          String(offer.id) !== String(selectedOffer.id) &&
+          offer.status === 'Pending';
+
+        if (isOtherPendingOffer) {
+          addNotification({
+            recipientEmail: offer.workerEmail,
+            title: 'Offer Not Selected',
+            message: `Your offer for "${offer.jobTitle}" was not selected because the client accepted another worker.`,
+            type: 'offer'
+          });
+        }
+      });
+
       setMessage(
         'Offer accepted successfully! Worker has been assigned.'
       );
@@ -148,6 +174,14 @@ function ClientOffers() {
         'kaamOffers',
         JSON.stringify(updatedOffers)
       );
+
+      // Notify the worker about the rejected offer.
+      addNotification({
+        recipientEmail: selectedOffer.workerEmail,
+        title: 'Offer Rejected',
+        message: `Unfortunately, your offer for "${selectedOffer.jobTitle}" was rejected by the client.`,
+        type: 'offer'
+      });
 
       setMessage('Offer rejected successfully.');
     }

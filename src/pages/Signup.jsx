@@ -8,6 +8,8 @@ import {
   FaLock
 } from 'react-icons/fa';
 
+import { addNotification } from '../utils/notifications';
+
 function Signup() {
   const navigate = useNavigate();
 
@@ -68,6 +70,14 @@ function Signup() {
     users.push(newUser);
 
     localStorage.setItem('kaamUsers', JSON.stringify(users));
+
+    // Notify Admin about new registration
+    addNotification({
+      recipientEmail: 'admin@kaam.com',
+      title: 'New User Registered',
+      message: `${newUser.name} (${newUser.email}) has successfully registered a new KAAM account as a Client.`,
+      type: 'user'
+    });
 
     setSuccess(
       'Account created successfully! Redirecting to login...'

@@ -6,6 +6,8 @@ import {
   FaCheckCircle
 } from 'react-icons/fa';
 
+import { addNotification } from '../utils/notifications';
+
 function readStorage(key, fallback = []) {
   try {
     return JSON.parse(
@@ -88,6 +90,14 @@ function WorkerJobs() {
       'kaamTasks',
       JSON.stringify(updatedTasks)
     );
+
+    // Notify the client that their task is completed
+    addNotification({
+      recipientEmail: selectedJob.clientEmail,
+      title: 'Task Completed',
+      message: `${currentUser.name || 'Worker'} has completed your task "${selectedJob.title}". Please review it.`,
+      type: 'task'
+    });
 
     setMessage('Job marked as completed successfully!');
     loadJobs();

@@ -8,6 +8,8 @@ import {
   FaClock
 } from 'react-icons/fa';
 
+import { addNotification } from '../utils/notifications';
+
 function AdminPayments() {
   const [payments, setPayments] = useState([]);
 
@@ -28,7 +30,7 @@ function AdminPayments() {
       localStorage.getItem('kaamPayments') || '[]'
     );
 
-    const updatedPayments = savedPayments.map((payment) =>
+    const updatedPayments = savedPayments.map(payment =>
       payment.id === paymentId
         ? { ...payment, ...updates }
         : payment
@@ -64,6 +66,22 @@ function AdminPayments() {
       adminEmail: 'admin@kaam.com'
     });
 
+    // Notify client
+    addNotification({
+      recipientEmail: payment.clientEmail,
+      title: 'Payment Verified',
+      message: `Your payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" has been successfully verified by KAAM Admin.`,
+      type: 'payment'
+    });
+
+    // Notify worker
+    addNotification({
+      recipientEmail: payment.workerEmail,
+      title: 'Payment Verified',
+      message: `The payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" has been verified by KAAM Admin. Your earnings have been updated.`,
+      type: 'payment'
+    });
+
     alert('Payment successfully verified!');
   }
 
@@ -84,12 +102,30 @@ function AdminPayments() {
       return;
     }
 
+    const rejectionReason = reason.trim();
+
     updatePayment(payment.id, {
       status: 'Rejected',
       adminVerified: false,
-      adminNote: reason.trim(),
+      adminNote: rejectionReason,
       rejectedAt: new Date().toISOString(),
       adminEmail: 'admin@kaam.com'
+    });
+
+    // Notify client
+    addNotification({
+      recipientEmail: payment.clientEmail,
+      title: 'Payment Rejected',
+      message: `Your payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" was rejected by KAAM Admin. Reason: ${rejectionReason}`,
+      type: 'payment'
+    });
+
+    // Notify worker
+    addNotification({
+      recipientEmail: payment.workerEmail,
+      title: 'Payment Rejected',
+      message: `The payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" was rejected by KAAM Admin. Reason: ${rejectionReason}`,
+      type: 'payment'
     });
 
     alert('Payment has been rejected.');
@@ -167,28 +203,28 @@ function AdminPayments() {
 
           <div>
             <h3 style={{ color: '#D97706' }}>
-              {payments.filter((p) => p.status === 'Submitted').length}
+              {payments.filter(p => p.status === 'Submitted').length}
             </h3>
             <small style={{ color: '#64748B' }}>Awaiting Worker</small>
           </div>
 
           <div>
             <h3 style={{ color: '#2563EB' }}>
-              {payments.filter((p) => p.status === 'Worker Confirmed').length}
+              {payments.filter(p => p.status === 'Worker Confirmed').length}
             </h3>
             <small style={{ color: '#64748B' }}>Awaiting Admin</small>
           </div>
 
           <div>
             <h3 style={{ color: '#0F9D6A' }}>
-              {payments.filter((p) => p.status === 'Verified & Paid').length}
+              {payments.filter(p => p.status === 'Verified & Paid').length}
             </h3>
             <small style={{ color: '#64748B' }}>Verified</small>
           </div>
 
           <div>
             <h3 style={{ color: '#B91C1C' }}>
-              {payments.filter((p) => p.status === 'Rejected').length}
+              {payments.filter(p => p.status === 'Rejected').length}
             </h3>
             <small style={{ color: '#64748B' }}>Rejected</small>
           </div>
@@ -214,7 +250,7 @@ function AdminPayments() {
           </p>
         </div>
       ) : (
-        [...payments].reverse().map((payment) => (
+        [...payments].reverse().map(payment => (
           <div key={payment.id} style={cardStyle}>
             <div
               style={{
@@ -351,7 +387,7 @@ function AdminPayments() {
                   marginBottom: '15px'
                 }}
               >
-                **Rejection Reason:** {payment.adminNote}
+                <strong>Rejection Reason:</strong> {payment.adminNote}
               </div>
             )}
 

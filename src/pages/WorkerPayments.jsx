@@ -7,6 +7,8 @@ import {
   FaClock
 } from 'react-icons/fa';
 
+import { addNotification } from '../utils/notifications';
+
 function readStorage(key, fallback = []) {
   try {
     return JSON.parse(
@@ -95,8 +97,24 @@ function WorkerPayments() {
       JSON.stringify(updatedPayments)
     );
 
+    // Notify client
+    addNotification({
+      recipientEmail: selectedPayment.clientEmail,
+      title: 'Worker Confirmed Payment',
+      message: `${currentUser.name || 'Your worker'} confirmed receiving PKR ${Number(selectedPayment.amount || 0).toLocaleString()} for "${selectedPayment.jobTitle}". Payment is waiting for Admin verification.`,
+      type: 'payment'
+    });
+
+    // Notify admin
+    addNotification({
+      recipientEmail: 'admin@kaam.com',
+      title: 'Payment Awaiting Verification',
+      message: `${currentUser.name || 'A worker'} confirmed receiving PKR ${Number(selectedPayment.amount || 0).toLocaleString()} from ${selectedPayment.clientName || 'a client'} for "${selectedPayment.jobTitle}". Please review this payment.`,
+      type: 'payment'
+    });
+
     setMessage(
-      'Payment receipt confirmed. Waiting for Admin verification.'
+      'Payment receipt confirmed. Client and Admin have been notified.'
     );
     setError('');
     loadPayments();

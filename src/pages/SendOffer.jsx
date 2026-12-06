@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
+import { addNotification } from '../utils/notifications';
 
 function readStorage(key, fallback = []) {
   try {
@@ -148,6 +149,14 @@ function SendOffer() {
       'kaamOffers',
       JSON.stringify([...offers, newOffer])
     );
+
+    // Notify the client about the new offer.
+    addNotification({
+      recipientEmail: latestJob.clientEmail,
+      title: 'New Offer Received',
+      message: `${currentUser.name || 'A worker'} submitted an offer of PKR ${amount.toLocaleString()} for your task "${latestJob.title}".`,
+      type: 'offer'
+    });
 
     setSuccess('Your offer has been submitted successfully!');
 

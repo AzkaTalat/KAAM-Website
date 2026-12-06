@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaBriefcase } from 'react-icons/fa';
 
+import { addNotification } from '../utils/notifications';
+
 function PostTask() {
   const navigate = useNavigate();
 
@@ -53,6 +55,14 @@ function PostTask() {
       'kaamTasks',
       JSON.stringify([...tasks, newTask])
     );
+
+    // Notify Admin about the new task
+    addNotification({
+      recipientEmail: 'admin@kaam.com',
+      title: 'New Task Posted',
+      message: `${currentUser.name || 'A client'} has posted a new task "${newTask.title}" in ${newTask.category}. Budget: PKR ${newTask.budget.toLocaleString()}.`,
+      type: 'task'
+    });
 
     setMessage('Your task has been posted successfully!');
 

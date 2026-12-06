@@ -24,6 +24,8 @@ import {
   FaShieldAlt
 } from 'react-icons/fa';
 
+import NotificationBell from './NotificationBell';
+
 function readCurrentUser() {
   try {
     return JSON.parse(
@@ -284,6 +286,8 @@ function DashboardLayout() {
               Welcome, {currentUser.name}
             </p>
           </div>
+
+          <NotificationBell currentUser={currentUser} />
 
           <div className="dashboard-header-user">
             <FaUserCircle />

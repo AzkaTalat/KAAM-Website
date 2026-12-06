@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FaMoneyBillWave,
-  FaUpload,
-  FaCheckCircle
+  FaUpload
 } from 'react-icons/fa';
+import { addNotification } from '../utils/notifications';
 
 function readStorage(key, fallback = []) {
   try {
@@ -188,6 +188,14 @@ function ClientPayments() {
       );
       return;
     }
+
+    // Notify the assigned worker about the submitted payment.
+    addNotification({
+      recipientEmail: payment.workerEmail,
+      title: 'Payment Submitted',
+      message: `${payment.clientName} submitted PKR ${payment.amount.toLocaleString()} for "${payment.jobTitle}". Please review and confirm receipt.`,
+      type: 'payment'
+    });
 
     setSelectedTaskId('');
     setTransactionId('');
