@@ -1147,3 +1147,188 @@ a {
     padding: 19px;
   }
 }
+
+/* =====================================
+   KAAM RESPONSIVE DESIGN IMPROVEMENTS
+===================================== */
+
+/* Prevent horizontal overflow */
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+/* Tablet and smaller laptops */
+@media (max-width: 991px) {
+  .container {
+    max-width: 100%;
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .hero-section {
+    padding: 70px 0;
+  }
+
+  .dashboard-layout {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .dashboard-content {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dashboard-page-content {
+    min-width: 0;
+  }
+
+  .dashboard-page-content .row {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .dashboard-page-content .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Mobile devices */
+@media (max-width: 767px) {
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .hero-section {
+    padding: 55px 0;
+  }
+
+  .hero-title {
+    font-size: clamp(32px, 8vw, 42px);
+    line-height: 1.2;
+  }
+
+  .hero-description {
+    font-size: 15px;
+  }
+
+  .hero-buttons {
+    gap: 10px;
+  }
+
+  .hero-buttons .btn {
+    max-width: 100%;
+  }
+
+  .hero-card {
+    padding: 22px;
+  }
+
+  .section-padding {
+    padding: 48px 0;
+  }
+
+  .dashboard-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .dashboard-header h1,
+  .dashboard-header h2 {
+    font-size: 21px;
+  }
+
+  .dashboard-page-content {
+    overflow-x: hidden;
+  }
+
+  .dashboard-page-content .row {
+    row-gap: 15px;
+  }
+
+  .dashboard-page-content .stat-card,
+  .dashboard-page-content .quick-action {
+    height: auto;
+    min-width: 0;
+  }
+
+  .dashboard-page-content .dashboard-section {
+    overflow-x: auto;
+  }
+
+  .auth-section {
+    padding: 35px 12px;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* Small mobile devices */
+@media (max-width: 480px) {
+  .hero-title {
+    font-size: 31px;
+  }
+
+  .hero-card {
+    padding: 18px;
+  }
+
+  .hero-points {
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .section-heading h2,
+  .about-content h2,
+  .cta-section h2 {
+    font-size: 25px;
+  }
+
+  .dashboard-content {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .dashboard-header {
+    min-height: 65px;
+  }
+
+  .dashboard-header h1,
+  .dashboard-header h2 {
+    font-size: 18px;
+  }
+
+  .dashboard-page-content .dashboard-welcome {
+    padding: 18px;
+  }
+
+  .dashboard-page-content .stat-card {
+    padding: 14px;
+  }
+
+  .dashboard-page-content .dashboard-section {
+    padding: 14px;
+  }
+
+  .auth-card {
+    padding: 22px 16px;
+  }
+
+  .auth-card h2 {
+    font-size: 23px;
+  }
+}
