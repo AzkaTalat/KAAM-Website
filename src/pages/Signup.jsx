@@ -19,6 +19,7 @@ function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('client');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -51,14 +52,14 @@ function Signup() {
           name: name.trim(),
           email: cleanEmail,
           password,
-          role: 'client'
+          role
         })
       });
 
       addNotification({
         recipientEmail: 'admin@kaam.com',
         title: 'New User Registered',
-        message: `${name.trim()} (${cleanEmail}) has successfully registered a new KAAM account as a Client.`,
+        message: `${name.trim()} (${cleanEmail}) registered as a ${role}.`,
         type: 'user'
       });
 
@@ -125,6 +126,35 @@ function Signup() {
                 onChange={e => setEmail(e.target.value)}
                 autoComplete="off"
               />
+            </div>
+
+            <label>Account Type</label>
+
+            <div className="auth-input">
+              <FaBriefcase />
+
+              <select
+                value={role}
+                onChange={e => setRole(e.target.value)}
+                style={{
+                  width: '100%',
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  color: '#132F3F',
+                  fontFamily: 'inherit',
+                  fontSize: '15px',
+                  padding: '8px 0'
+                }}
+              >
+                <option value="client">
+                  Client - I want to hire workers
+                </option>
+
+                <option value="worker">
+                  Worker - I want to find jobs
+                </option>
+              </select>
             </div>
 
             <label>Password</label>

@@ -19,7 +19,7 @@ const signup = async (req, res) => {
   try {
     const { name, email, password, role } = req.body;
 
-    if (!name || !email || !password) {
+    if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
         message: 'Name, email and password are required'
       });
@@ -28,6 +28,15 @@ const signup = async (req, res) => {
     if (password.length < 6) {
       return res.status(400).json({
         message: 'Password must be at least 6 characters'
+      });
+    }
+
+    // Only Client and Worker registration allowed
+    const selectedRole = role || 'client';
+
+    if (!['client', 'worker'].includes(selectedRole)) {
+      return res.status(400).json({
+        message: 'Invalid account type'
       });
     }
 
@@ -47,7 +56,7 @@ const signup = async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password,
-      role: role || 'client'
+      role: selectedRole
     });
 
     const token = generateToken(user);
@@ -62,6 +71,7 @@ const signup = async (req, res) => {
         role: user.role
       }
     });
+
   } catch (error) {
     return res.status(500).json({
       message: 'Signup failed',
@@ -103,6 +113,7 @@ const login = async (req, res) => {
         role: user.role
       }
     });
+
   } catch (error) {
     return res.status(500).json({
       message: 'Login failed',
