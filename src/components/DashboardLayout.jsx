@@ -42,6 +42,63 @@ function DashboardLayout() {
 
   const [currentUser, setCurrentUser] = useState(readCurrentUser);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [authStatus, setAuthStatus] = useState('checking');
+
+  // Verify JWT Token with Backend
+  useEffect(() => {
+    const token = localStorage.getItem('kaamToken');
+    const user = readCurrentUser();
+
+    if (!token || !user) {
+      localStorage.removeItem('kaamCurrentUser');
+      setCurrentUser(null);
+      setAuthStatus('unauthorized');
+      navigate('/login', { replace: true });
+      return;
+    }
+
+    async function verifyToken() {
+      try {
+        const response = await fetch(
+          'http://localhost:5000/api/auth/me',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (response.status === 401) {
+          throw new Error('INVALID_TOKEN');
+        }
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Server error');
+        }
+
+        setAuthStatus('authorized');
+
+      } catch (error) {
+        console.error('Authentication error:', error);
+
+        if (error.message === 'INVALID_TOKEN') {
+          localStorage.removeItem('kaamToken');
+          localStorage.removeItem('kaamCurrentUser');
+
+          setCurrentUser(null);
+          setAuthStatus('unauthorized');
+
+          navigate('/login', { replace: true });
+        } else {
+          setAuthStatus('error');
+        }
+      }
+    }
+
+    verifyToken();
+  }, [navigate]);
 
   const isAdmin =
     currentUser?.role === 'admin' ||
@@ -73,19 +130,22 @@ function DashboardLayout() {
       )
     );
 
+  // Dashboard Route Protection
   useEffect(() => {
     if (!currentUser) {
-      navigate('/login');
       return;
     }
 
     if (isAdmin && !location.pathname.startsWith('/admin-')) {
-      navigate('/admin-dashboard');
+      navigate('/admin-dashboard', { replace: true });
       return;
     }
 
     if (!isAdmin && location.pathname.startsWith('/admin-')) {
-      navigate(isWorker ? '/worker-dashboard' : '/client-dashboard');
+      navigate(
+        isWorker ? '/worker-dashboard' : '/client-dashboard',
+        { replace: true }
+      );
     }
   }, [currentUser, isAdmin, isWorker, location.pathname, navigate]);
 
@@ -132,7 +192,10 @@ function DashboardLayout() {
       activeMode: newMode
     };
 
-    localStorage.setItem('kaamCurrentUser', JSON.stringify(updatedUser));
+    localStorage.setItem(
+      'kaamCurrentUser',
+      JSON.stringify(updatedUser)
+    );
 
     let users = [];
 
@@ -153,19 +216,57 @@ function DashboardLayout() {
     setCurrentUser(updatedUser);
     setMenuOpen(false);
 
-    navigate(newMode === 'worker' ? '/worker-dashboard' : '/client-dashboard');
+    navigate(
+      newMode === 'worker'
+        ? '/worker-dashboard'
+        : '/client-dashboard'
+    );
   }
 
+  // Logout
   function handleLogout() {
+    localStorage.removeItem('kaamToken');
     localStorage.removeItem('kaamCurrentUser');
+
     setCurrentUser(null);
-    navigate('/login');
+    setAuthStatus('unauthorized');
+
+    navigate('/login', { replace: true });
   }
 
-  if (!currentUser) return null;
+  // Authentication Loading
+  if (authStatus === 'checking') {
+    return (
+      <div className="text-center p-5">
+        Verifying your account...
+      </div>
+    );
+  }
+
+  // Backend Connection Error
+  if (authStatus === 'error') {
+    return (
+      <div className="text-center p-5">
+        <h5>Unable to connect to server</h5>
+        <p>Please make sure the KAAM backend is running.</p>
+
+        <button
+          className="btn btn-success"
+          onClick={() => window.location.reload()}
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  if (authStatus !== 'authorized' || !currentUser) {
+    return null;
+  }
 
   return (
     <div className="dashboard-layout">
+
       {menuOpen && (
         <div
           className="dashboard-overlay"
@@ -174,6 +275,7 @@ function DashboardLayout() {
       )}
 
       <aside className={`dashboard-sidebar ${menuOpen ? 'show' : ''}`}>
+
         <div className="sidebar-brand">
           <h3>KAAM<span>.</span></h3>
 
@@ -216,19 +318,26 @@ function DashboardLayout() {
                 `sidebar-link ${isActive ? 'active' : ''}`
               }
             >
-              <span className="sidebar-link-icon">{item.icon}</span>
+              <span className="sidebar-link-icon">
+                {item.icon}
+              </span>
+
               <span>{item.title}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="sidebar-bottom">
+
           {!isAdmin && (
             <button
               className="sidebar-link sidebar-action"
               onClick={switchMode}
             >
-              <span className="sidebar-link-icon"><FaExchangeAlt /></span>
+              <span className="sidebar-link-icon">
+                <FaExchangeAlt />
+              </span>
+
               Switch to {isWorker ? 'Client' : 'Worker'}
             </button>
           )}
@@ -237,14 +346,20 @@ function DashboardLayout() {
             className="sidebar-link sidebar-action logout-link"
             onClick={handleLogout}
           >
-            <span className="sidebar-link-icon"><FaSignOutAlt /></span>
+            <span className="sidebar-link-icon">
+              <FaSignOutAlt />
+            </span>
+
             Log Out
           </button>
+
         </div>
       </aside>
 
       <main className="dashboard-content">
+
         <header className="dashboard-header">
+
           <button
             className="dashboard-menu-toggle"
             onClick={() => setMenuOpen(true)}
@@ -283,14 +398,14 @@ function DashboardLayout() {
               <span>{currentUser.name}</span>
             </div>
           </div>
+
         </header>
 
         <Outlet />
+
       </main>
     </div>
   );
 }
 
 export default DashboardLayout;
-
-
