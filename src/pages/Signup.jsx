@@ -5,10 +5,13 @@ import {
   FaBriefcase,
   FaUser,
   FaEnvelope,
-  FaLock
+  FaLock,
+  FaEye,
+  FaEyeSlash
 } from 'react-icons/fa';
 
 import { addNotification } from '../utils/notifications';
+import { apiRequest } from '../utils/api';
 
 function Signup() {
   const navigate = useNavigate();
@@ -16,11 +19,14 @@ function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  function handleSignup(e) {
+  async function handleSignup(e) {
     e.preventDefault();
+
     setError('');
     setSuccess('');
 
@@ -34,58 +40,43 @@ function Signup() {
       return;
     }
 
-    let users = [];
-
-    try {
-      users = JSON.parse(
-        localStorage.getItem('kaamUsers') || '[]'
-      );
-
-      if (!Array.isArray(users)) {
-        users = [];
-      }
-    } catch {
-      setError('Unable to access account data. Please try again.');
-      return;
-    }
-
     const cleanEmail = email.trim().toLowerCase();
 
-    const existingUser = users.find(
-      user => user.email?.toLowerCase() === cleanEmail
-    );
+    try {
+      setLoading(true);
 
-    if (existingUser) {
-      setError('This email is already registered. Please login.');
-      return;
+      const data = await apiRequest('/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: name.trim(),
+          email: cleanEmail,
+          password,
+          role: 'client'
+        })
+      });
+
+      addNotification({
+        recipientEmail: 'admin@kaam.com',
+        title: 'New User Registered',
+        message: `${name.trim()} (${cleanEmail}) has successfully registered a new KAAM account as a Client.`,
+        type: 'user'
+      });
+
+      setSuccess(
+        data.message || 'Account created successfully!'
+      );
+
+      setTimeout(() => {
+        navigate('/login');
+      }, 1200);
+
+    } catch (err) {
+      setError(
+        err.message || 'Unable to create account. Please try again.'
+      );
+    } finally {
+      setLoading(false);
     }
-
-    const newUser = {
-      name: name.trim(),
-      email: cleanEmail,
-      password: password,
-      role: 'client'
-    };
-
-    users.push(newUser);
-
-    localStorage.setItem('kaamUsers', JSON.stringify(users));
-
-    // Notify Admin about new registration
-    addNotification({
-      recipientEmail: 'admin@kaam.com',
-      title: 'New User Registered',
-      message: `${newUser.name} (${newUser.email}) has successfully registered a new KAAM account as a Client.`,
-      type: 'user'
-    });
-
-    setSuccess(
-      'Account created successfully! Redirecting to login...'
-    );
-
-    setTimeout(() => {
-      navigate('/login');
-    }, 1200);
   }
 
   return (
@@ -138,16 +129,26 @@ function Signup() {
 
             <label>Password</label>
 
-            <div className="auth-input">
+            <div className="auth-input password-input">
               <FaLock />
+
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 name="kaam-signup-password"
                 placeholder="Create a password (min. 6 characters)"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 autoComplete="new-password"
               />
+
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <FaEyeSlash /> : <FaEye />}
+              </button>
             </div>
 
             {error && (
@@ -161,8 +162,9 @@ function Signup() {
             <button
               type="submit"
               className="btn btn-primary w-100 auth-btn"
+              disabled={loading}
             >
-              Create Account
+              {loading ? 'Creating Account...' : 'Create Account'}
             </button>
           </form>
 

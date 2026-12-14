@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import {
   FaBriefcase,
@@ -67,9 +67,13 @@ function JobDetails() {
           This job may have been deleted or is no longer available.
         </p>
 
-        <Link to="/browse-jobs" className="btn btn-success">
+        <button
+          type="button"
+          className="btn btn-success"
+          onClick={() => navigate('/browse-jobs')}
+        >
           Back to Browse Jobs
-        </Link>
+        </button>
       </div>
     );
   }
@@ -82,13 +86,14 @@ function JobDetails() {
 
   return (
     <div className="container py-5">
-      <Link
-        to="/browse-jobs"
-        className="text-decoration-none text-success d-inline-flex align-items-center mb-4"
+      <button
+        type="button"
+        className="btn btn-link text-success text-decoration-none d-inline-flex align-items-center mb-4 p-0"
+        onClick={() => navigate('/browse-jobs')}
       >
         <FaArrowLeft className="me-2" />
         Back to Browse Jobs
-      </Link>
+      </button>
 
       <div className="card border-0 shadow-sm p-4 p-md-5">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">

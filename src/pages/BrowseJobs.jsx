@@ -1,14 +1,12 @@
-
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   FaSearch,
-  FaBriefcase,
-  FaCalendarAlt,
-  FaMoneyBillWave,
-  FaMapMarkerAlt
+  FaBriefcase
 } from 'react-icons/fa';
+
+import JobCard from '../components/JobCard';
 
 function readStorage(key, fallback = []) {
   try {
@@ -43,10 +41,10 @@ function BrowseJobs() {
   const [category, setCategory] = useState('All');
   const [showAllJobs, setShowAllJobs] = useState(false);
 
+  const searchInputRef = useRef(null);
   const navigate = useNavigate();
-  const currentUser = readStorage('kaamCurrentUser', null);
 
-  // Get latest worker profile skills
+  const currentUser = readStorage('kaamCurrentUser', null);
   const users = readStorage('kaamUsers', []);
 
   const savedWorker = Array.isArray(users)
@@ -73,40 +71,45 @@ function BrowseJobs() {
     setJobs(Array.isArray(savedTasks) ? savedTasks : []);
   }, [navigate, currentUser?.email]);
 
-  const filteredJobs = jobs.filter(job => {
-    if (job.status !== 'Open') return false;
+  const filteredJobs = useMemo(() => {
+    return jobs.filter(job => {
+      if (job.status !== 'Open') return false;
 
-    const title = (job.title || '').toLowerCase();
-    const description = (job.description || '').toLowerCase();
-    const searchText = search.trim().toLowerCase();
+      const title = (job.title || '').toLowerCase();
+      const description = (job.description || '').toLowerCase();
+      const searchText = search.trim().toLowerCase();
 
-    const matchesSearch =
-      title.includes(searchText) ||
-      description.includes(searchText);
+      const matchesSearch =
+        title.includes(searchText) ||
+        description.includes(searchText);
 
-    const matchesCategory =
-      category === 'All' || job.category === category;
+      const matchesCategory =
+        category === 'All' || job.category === category;
 
-    const requiredSkills = normalizeSkills(job.requiredSkills);
+      const requiredSkills = normalizeSkills(job.requiredSkills);
 
-    // A job matches if at least one required skill
-    // is available in the worker's profile.
-    const matchesSkills =
-      requiredSkills.length > 0 &&
-      requiredSkills.some(skill => workerSkills.includes(skill));
+      const matchesSkills =
+        requiredSkills.length > 0 &&
+        requiredSkills.some(skill => workerSkills.includes(skill));
 
-    const matchesSkillFilter =
-      showAllJobs || matchesSkills;
+      const matchesSkillFilter =
+        showAllJobs || matchesSkills;
 
-    return (
-      matchesSearch &&
-      matchesCategory &&
-      matchesSkillFilter
-    );
-  });
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesSkillFilter
+      );
+    });
+  }, [jobs, search, category, showAllJobs, workerSkills]);
+
+  function focusSearch() {
+    searchInputRef.current?.focus();
+  }
 
   return (
     <div className="container py-5">
+
       <div className="text-center mb-5">
         <h2 className="fw-bold">Browse Jobs</h2>
         <p className="text-muted">
@@ -114,7 +117,6 @@ function BrowseJobs() {
         </p>
       </div>
 
-      {/* Worker Skills */}
       <div className="card border-0 shadow-sm p-3 mb-4">
         <h6 className="fw-bold mb-2">Your Profile Skills</h6>
 
@@ -137,7 +139,6 @@ function BrowseJobs() {
         )}
       </div>
 
-      {/* Matching Jobs Toggle */}
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
           <h5 className="fw-bold mb-1">
@@ -160,7 +161,6 @@ function BrowseJobs() {
         </button>
       </div>
 
-      {/* Search and Category */}
       <div className="row g-3 mb-4">
         <div className="col-md-8">
           <div className="input-group">
@@ -169,12 +169,21 @@ function BrowseJobs() {
             </span>
 
             <input
+              ref={searchInputRef}
               type="text"
               className="form-control"
               placeholder="Search jobs by title or description..."
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
+
+            <button
+              type="button"
+              className="btn btn-outline-success"
+              onClick={focusSearch}
+            >
+              Focus Search
+            </button>
           </div>
         </div>
 
@@ -193,7 +202,6 @@ function BrowseJobs() {
         </div>
       </div>
 
-      {/* Job Count */}
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h5 className="fw-bold mb-0">Available Tasks</h5>
 
@@ -202,99 +210,16 @@ function BrowseJobs() {
         </span>
       </div>
 
-      {/* Jobs */}
       {filteredJobs.length > 0 ? (
         <div className="row g-4">
-          {filteredJobs.map(job => {
-            const isOwnTask =
-              job.clientEmail?.toLowerCase() ===
-              currentUser?.email?.toLowerCase();
-
-            const requiredSkills = normalizeSkills(job.requiredSkills);
-
-            return (
-              <div className="col-md-6 col-lg-4" key={job.id}>
-                <div className="card h-100 border-0 shadow-sm p-3">
-
-                  <div className="d-flex justify-content-between mb-3">
-                    <span className={`badge ${isOwnTask ? 'bg-secondary' : 'bg-success'}`}>
-                      {isOwnTask ? 'Your Task' : 'Open'}
-                    </span>
-
-                    <FaBriefcase className="text-success" size={20} />
-                  </div>
-
-                  <h5 className="fw-bold">{job.title}</h5>
-
-                  <p className="text-muted small mb-2">
-                    {job.category}
-                  </p>
-
-                  <p className="text-muted">
-                    {(job.description || '').length > 110
-                      ? `${job.description.slice(0, 110)}...`
-                      : job.description}
-                  </p>
-
-                  {/* Required Skills */}
-                  {requiredSkills.length > 0 && (
-                    <div className="mb-3">
-                      <small className="fw-semibold d-block mb-2">
-                        Required Skills:
-                      </small>
-
-                      <div className="d-flex flex-wrap gap-2">
-                        {requiredSkills.map(skill => (
-                          <span
-                            key={skill}
-                            className={`badge ${
-                              workerSkills.includes(skill)
-                                ? 'bg-success'
-                                : 'bg-secondary'
-                            }`}
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <hr />
-
-                  <p className="mb-2">
-                    <FaMoneyBillWave className="me-2 text-success" />
-                    <strong>
-                      PKR {Number(job.budget || 0).toLocaleString()}
-                    </strong>
-                  </p>
-
-                  <p className="mb-2">
-                    <FaCalendarAlt className="me-2 text-success" />
-                    Deadline: {job.deadline || 'Not specified'}
-                  </p>
-
-                  <p className="mb-3">
-                    <FaMapMarkerAlt className="me-2 text-success" />
-                    {job.location || 'Location not specified'}
-                  </p>
-
-                  <p className="text-muted small mb-3">
-                    Posted by: {job.clientName || 'Client'}
-                  </p>
-
-                  <Link
-                    to={`/job-details/${job.id}`}
-                    state={{ job }}
-                    className="btn btn-primary w-100 mt-auto"
-                  >
-                    View Details
-                  </Link>
-
-                </div>
-              </div>
-            );
-          })}
+          {filteredJobs.map(job => (
+            <JobCard
+              key={job.id || job._id}
+              job={job}
+              workerSkills={workerSkills}
+              currentUser={currentUser}
+            />
+          ))}
         </div>
       ) : (
         <div className="text-center py-5">
@@ -318,7 +243,7 @@ function BrowseJobs() {
             </button>
           )}
 
-          {search || category !== 'All' ? (
+          {(search || category !== 'All') && (
             <button
               type="button"
               className="btn btn-outline-secondary"
@@ -329,7 +254,7 @@ function BrowseJobs() {
             >
               Clear Filters
             </button>
-          ) : null}
+          )}
 
           {!showAllJobs && (
             <button

@@ -1,6 +1,7 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+
 import {
   FaSearch,
   FaLaptopCode,
@@ -15,9 +16,37 @@ import {
   FaHandshake
 } from 'react-icons/fa';
 
+import servicesData from '../data/data';
+
 function Home() {
   const [searchText, setSearchText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Services loading state
+  const [services, setServices] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Live clock state
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Load services using useEffect
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setServices(servicesData);
+      setLoading(false);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Live clock using setInterval
+  useEffect(() => {
+    const clockInterval = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 1000);
+
+    return () => clearInterval(clockInterval);
+  }, []);
 
   const categories = [
     {
@@ -51,6 +80,7 @@ function Home() {
   function handleSearch(e) {
     e.preventDefault();
     setSearchQuery(searchText.trim());
+
     document.getElementById('categories')?.scrollIntoView({
       behavior: 'smooth'
     });
@@ -90,7 +120,10 @@ function Home() {
                   Find Work <FaArrowRight className="ms-2" />
                 </Link>
 
-                <a href="#categories" className="btn btn-outline-primary btn-lg">
+                <a
+                  href="#categories"
+                  className="btn btn-outline-primary btn-lg"
+                >
                   Explore Services
                 </a>
               </div>
@@ -99,6 +132,16 @@ function Home() {
                 <span><FaCheckCircle /> Easy to Use</span>
                 <span><FaCheckCircle /> Skilled People</span>
                 <span><FaCheckCircle /> New Opportunities</span>
+              </div>
+
+              {/* LIVE CLOCK */}
+              <div className="mt-4">
+                <small className="text-muted">
+                  Current Date & Time
+                </small>
+                <h5 className="fw-bold mt-1">
+                  {currentTime.toLocaleString()}
+                </h5>
               </div>
             </div>
 
@@ -195,7 +238,9 @@ function Home() {
           ) : (
             <div className="text-center mt-4">
               <h4>No results found</h4>
-              <p>Try searching for Technology, Design, Home Services or Marketing.</p>
+              <p>
+                Try searching for Technology, Design, Home Services or Marketing.
+              </p>
               <button
                 className="btn btn-primary"
                 onClick={clearSearch}
@@ -213,6 +258,51 @@ function Home() {
               >
                 Clear Search
               </button>
+            </div>
+          )}
+
+        </div>
+      </section>
+
+      {/* SERVICES LOADED FROM DATA FILE */}
+      <section className="section-padding">
+        <div className="container">
+
+          <div className="section-heading text-center">
+            <span>OUR SERVICES</span>
+            <h2>Available Services</h2>
+            <p>Explore services available on KAAM.</p>
+          </div>
+
+          {loading ? (
+            <div className="text-center py-5">
+              <h5>Loading...</h5>
+            </div>
+          ) : (
+            <div className="row g-4 mt-3">
+              {services.map(service => (
+                <div className="col-md-6 col-lg-4" key={service.id}>
+                  <div className="card h-100 border-0 shadow-sm p-4">
+
+                    <div className="category-icon mb-3">
+                      <FaBriefcase />
+                    </div>
+
+                    <h5 className="fw-bold">
+                      {service.title}
+                    </h5>
+
+                    <p className="text-muted">
+                      {service.category}
+                    </p>
+
+                    <h6 className="text-success fw-bold mt-auto">
+                      PKR {Number(service.price).toLocaleString()}
+                    </h6>
+
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 

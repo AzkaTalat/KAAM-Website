@@ -39,6 +39,8 @@ import BrowseWorkers from './pages/BrowseWorkers';
 import SendOffer from './pages/SendOffer';
 import JobDetails from './pages/JobDetails';
 import Profile from './pages/Profile';
+import SavedJobs from './pages/SavedJobs';
+import NotFound from './pages/NotFound';
 
 function PublicLayout() {
   return (
@@ -80,6 +82,7 @@ function App() {
         <Route path="/worker-payments" element={<WorkerPayments />} />
         <Route path="/worker-reviews" element={<WorkerReviews />} />
         <Route path="/browse-jobs" element={<BrowseJobs />} />
+        <Route path="/saved-jobs" element={<SavedJobs />} />
         <Route path="/job-details/:jobId" element={<JobDetails />} />
         <Route path="/send-offer" element={<SendOffer />} />
 
@@ -90,8 +93,13 @@ function App() {
         {/* Shared */}
         <Route path="/profile" element={<Profile />} />
       </Route>
+      <Route path='*' element={<NotFound />} />
     </Routes>
   );
 }
 
 export default App;
+
+
+
+

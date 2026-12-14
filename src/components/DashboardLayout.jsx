@@ -22,7 +22,8 @@ import {
   FaHome,
   FaSearch,
   FaShieldAlt,
-  FaStar
+  FaStar,
+  FaBookmark
 } from 'react-icons/fa';
 
 import NotificationBell from './NotificationBell';
@@ -54,6 +55,7 @@ function DashboardLayout() {
     '/worker-payments',
     '/worker-reviews',
     '/browse-jobs',
+    '/saved-jobs',
     '/send-offer'
   ];
 
@@ -96,6 +98,7 @@ function DashboardLayout() {
     { title: 'Dashboard', path: '/worker-dashboard', icon: <FaHome /> },
     { title: 'My Jobs', path: '/worker-jobs', icon: <FaBriefcase /> },
     { title: 'Browse Jobs', path: '/browse-jobs', icon: <FaSearch /> },
+    { title: 'Saved Jobs', path: '/saved-jobs', icon: <FaBookmark /> },
     { title: 'My Offers', path: '/worker-offers', icon: <FaFileAlt /> },
     { title: 'Payment Confirmation', path: '/worker-payments', icon: <FaMoneyBillWave /> },
     { title: 'Earnings', path: '/worker-earnings', icon: <FaMoneyBillWave /> },
@@ -289,3 +292,5 @@ function DashboardLayout() {
 }
 
 export default DashboardLayout;
+
+

@@ -1,16 +1,119 @@
-# React + Vite
+# KAAM – Skilled Services Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Student Information
 
-Currently, two official plugins are available:
+- **Name:** Azka Talat
+- **Registration Number:** FA24-BSE-085
+- **Project Name:** KAAM
+- **Project Type:** React JS Single Page Application (SPA)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Project Description
 
-## React Compiler
+KAAM is a skilled services platform that connects clients with skilled workers. Clients can post tasks, browse workers, receive offers, and manage their projects. Workers can explore available jobs, submit offers, save jobs, and manage their work.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The platform aims to create new opportunities for skilled people and make it easier for clients to find reliable services.
 
-## Expanding the ESLint configuration
+## Technologies Used
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- React JS
+- Vite
+- JavaScript
+- React Router DOM
+- Bootstrap
+- React Icons
+- Node.js
+- Express.js
+- MongoDB
+- CSS
+
+## Main Features
+
+- User registration and login
+- Client and Worker dashboards
+- Post and manage tasks
+- Browse available jobs
+- Search and category filtering
+- View job details
+- Send and manage offers
+- Save and remove favourite jobs
+- User profile management
+- Notifications
+- Responsive user interface
+- Custom React hooks and Context API
+- Live date and time display
+
+## React Concepts Implemented
+
+- useState
+- useEffect
+- useRef
+- useContext
+- useMemo
+- useCallback
+- Custom Hook: useLocalStorage
+- React.memo
+- React Router
+- Dynamic routes using useParams
+- Navigation using useNavigate
+
+## Pages
+
+### Public Pages
+- Home
+- About
+- Services
+- Contact
+- Login
+- Signup
+- Forgot Password
+
+### Client Pages
+- Client Dashboard
+- Post a Task
+- My Tasks
+- Received Offers
+- Client Payments
+
+### Worker Pages
+- Worker Dashboard
+- Browse Jobs
+- Browse Workers
+- Saved Jobs
+- My Offers
+- Earnings
+- Payments
+- Reviews
+
+### Other Pages
+- Job Details
+- User Profile
+- Admin Dashboard
+- Admin Payments
+- Not Found (404)
+
+## How to Run the Project
+
+1. Open the project folder in the terminal.
+2. Install dependencies:
+
+   `npm install`
+
+3. Start the development server:
+
+   `npm run dev`
+
+4. Open the local URL shown in the terminal.
+
+## Production Build
+
+Run the following command:
+
+`npm run build`
+
+## Conclusion
+
+KAAM provides a platform where clients and skilled workers can connect, collaborate, and create new opportunities. This project demonstrates the practical implementation of React concepts, routing, reusable components, hooks, and modern web development technologies.
+
+## Screenshots
+
+Screenshots of the Home, Browse Jobs, Job Details, Saved Jobs, About, and Not Found pages are included with the project submission.

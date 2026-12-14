@@ -3,6 +3,9 @@ import { Link, NavLink } from 'react-router-dom';
 import { FaBriefcase } from 'react-icons/fa';
 
 function Navbar() {
+  const navLinkClass = ({ isActive }) =>
+    `nav-link ${isActive ? 'active fw-bold text-success' : ''}`;
+
   return (
     <nav className="navbar navbar-expand-lg navbar-light bg-white sticky-top">
       <div className="container">
@@ -29,7 +32,7 @@ function Navbar() {
           <ul className="navbar-nav mx-auto">
 
             <li className="nav-item">
-              <NavLink className="nav-link" to="/">
+              <NavLink to="/" end className={navLinkClass}>
                 Home
               </NavLink>
             </li>
@@ -47,19 +50,19 @@ function Navbar() {
             </li>
 
             <li className="nav-item">
-              <NavLink className="nav-link" to="/about">
+              <NavLink to="/about" className={navLinkClass}>
                 About
               </NavLink>
             </li>
 
             <li className="nav-item">
-              <NavLink className="nav-link" to="/services">
+              <NavLink to="/services" className={navLinkClass}>
                 Services
               </NavLink>
             </li>
 
             <li className="nav-item">
-              <NavLink className="nav-link" to="/contact">
+              <NavLink to="/contact" className={navLinkClass}>
                 Contact
               </NavLink>
             </li>

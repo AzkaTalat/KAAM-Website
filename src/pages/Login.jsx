@@ -5,20 +5,23 @@ import {
   FaBriefcase,
   FaEnvelope,
   FaLock,
-  FaUserShield
+  FaUserShield,
+  FaEye,
+  FaEyeSlash
 } from 'react-icons/fa';
 
-const ADMIN_EMAIL = 'admin@kaam.com';
-const ADMIN_PASSWORD = 'KAAMAdmin@123';
+import { apiRequest } from '../utils/api';
 
 function Login() {
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError('');
 
@@ -29,73 +32,61 @@ function Login() {
       return;
     }
 
-    // Demo Admin Login
-    if (
-      enteredEmail === ADMIN_EMAIL &&
-      password === ADMIN_PASSWORD
-    ) {
-      const adminUser = {
-        name: 'KAAM Admin',
-        email: ADMIN_EMAIL,
-        role: 'admin',
-        activeMode: 'admin'
+    try {
+      setLoading(true);
+
+      const data = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: enteredEmail,
+          password
+        })
+      });
+
+      const loggedInUser = data.user;
+
+      if (!data.token || !loggedInUser) {
+        throw new Error('Invalid login response from server.');
+      }
+
+      const activeMode =
+        loggedInUser.role === 'admin'
+          ? 'admin'
+          : loggedInUser.role === 'worker'
+            ? 'worker'
+            : 'client';
+
+      const currentUser = {
+        id: loggedInUser.id,
+        name: loggedInUser.name,
+        email: loggedInUser.email,
+        role: loggedInUser.role,
+        activeMode
       };
 
+      // Save JWT token
+      localStorage.setItem('kaamToken', data.token);
+
+      // Save user information
       localStorage.setItem(
         'kaamCurrentUser',
-        JSON.stringify(adminUser)
+        JSON.stringify(currentUser)
       );
 
-      navigate('/admin-dashboard');
-      return;
-    }
-
-    let users = [];
-
-    try {
-      users = JSON.parse(
-        localStorage.getItem('kaamUsers') || '[]'
-      );
-
-      if (!Array.isArray(users)) {
-        setError('Invalid account data.');
-        return;
+      if (activeMode === 'admin') {
+        navigate('/admin-dashboard');
+      } else if (activeMode === 'worker') {
+        navigate('/worker-dashboard');
+      } else {
+        navigate('/client-dashboard');
       }
-    } catch {
-      setError('Unable to read account data. Please try again.');
-      return;
-    }
 
-    const matchedUser = users.find(
-      user =>
-        user.email?.trim().toLowerCase() === enteredEmail &&
-        user.password === password
-    );
-
-    if (!matchedUser) {
-      setError('Invalid email or password. Please try again.');
-      return;
-    }
-
-    const activeMode =
-      matchedUser.activeMode || matchedUser.role || 'client';
-
-    const currentUser = {
-      name: matchedUser.name,
-      email: matchedUser.email,
-      role: matchedUser.role || 'client',
-      activeMode
-    };
-
-    localStorage.setItem(
-      'kaamCurrentUser',
-      JSON.stringify(currentUser)
-    );
-
-    if (activeMode === 'worker') {
-      navigate('/worker-dashboard');
-    } else {
-      navigate('/client-dashboard');
+    } catch (err) {
+      setError(
+        err.message || 'Login failed. Please try again.'
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -135,16 +126,26 @@ function Login() {
 
             <label>Password</label>
 
-            <div className="auth-input">
+            <div className="auth-input password-input">
               <FaLock />
+
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 name="kaam-login-password"
                 placeholder="Enter your password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                autoComplete="new-password"
+                autoComplete="current-password"
               />
+
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <FaEyeSlash /> : <FaEye />}
+              </button>
             </div>
 
             <div className="forgot-password-link">
@@ -160,12 +161,14 @@ function Login() {
             <button
               type="submit"
               className="btn btn-primary w-100 auth-btn"
+              disabled={loading}
             >
-              Login
+              {loading ? 'Logging in...' : 'Login'}
             </button>
           </form>
 
-          <div className="mt-4 p-3 rounded text-center"
+          <div
+            className="mt-4 p-3 rounded text-center"
             style={{ backgroundColor: '#E8F5EE' }}
           >
             <FaUserShield
@@ -174,15 +177,11 @@ function Login() {
             />
 
             <h6 className="fw-bold mt-2">
-              Admin Demo Login
+              Admin Login
             </h6>
 
-            <p className="small mb-1">
-              Email: admin@kaam.com
-            </p>
-
             <p className="small mb-0">
-              Password: KAAMAdmin@123
+              Admin accounts must be registered and authorized by the backend.
             </p>
           </div>
 
