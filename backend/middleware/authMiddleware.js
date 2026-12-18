@@ -33,6 +33,13 @@ const protect = async (req, res, next) => {
       });
     }
 
+    // Support existing accounts during migration
+    if (!user.modes || user.modes.length === 0) {
+      user.modes = ['client', 'worker'];
+      user.activeMode = 'client';
+      await user.save();
+    }
+
     req.user = user;
 
     next();
@@ -44,10 +51,14 @@ const protect = async (req, res, next) => {
   }
 };
 
-// Check User Role
-const authorize = (...roles) => {
+// Check Active Mode
+const authorize = (...modes) => {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (
+      !req.user ||
+      !modes.includes(req.user.activeMode) ||
+      !req.user.modes.includes(req.user.activeMode)
+    ) {
       return res.status(403).json({
         message: 'You are not authorized to access this resource.'
       });

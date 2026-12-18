@@ -19,7 +19,6 @@ function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('client');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -51,15 +50,14 @@ function Signup() {
         body: JSON.stringify({
           name: name.trim(),
           email: cleanEmail,
-          password,
-          role
+          password
         })
       });
 
       addNotification({
         recipientEmail: 'admin@kaam.com',
         title: 'New User Registered',
-        message: `${name.trim()} (${cleanEmail}) registered as a ${role}.`,
+        message: `${name.trim()} (${cleanEmail}) registered successfully with Client and Worker modes.`,
         type: 'user'
       });
 
@@ -128,35 +126,6 @@ function Signup() {
               />
             </div>
 
-            <label>Account Type</label>
-
-            <div className="auth-input">
-              <FaBriefcase />
-
-              <select
-                value={role}
-                onChange={e => setRole(e.target.value)}
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  color: '#132F3F',
-                  fontFamily: 'inherit',
-                  fontSize: '15px',
-                  padding: '8px 0'
-                }}
-              >
-                <option value="client">
-                  Client - I want to hire workers
-                </option>
-
-                <option value="worker">
-                  Worker - I want to find jobs
-                </option>
-              </select>
-            </div>
-
             <label>Password</label>
 
             <div className="auth-input password-input">
@@ -180,6 +149,11 @@ function Signup() {
                 {showPassword ? <FaEyeSlash /> : <FaEye />}
               </button>
             </div>
+
+            <p className="auth-subtitle">
+              Your account includes both Client and Worker modes.
+              You can switch between them anytime.
+            </p>
 
             {error && (
               <p className="auth-message">{error}</p>

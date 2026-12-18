@@ -43,6 +43,7 @@ function DashboardLayout() {
   const [currentUser, setCurrentUser] = useState(readCurrentUser);
   const [menuOpen, setMenuOpen] = useState(false);
   const [authStatus, setAuthStatus] = useState('checking');
+  const [switchingMode, setSwitchingMode] = useState(false);
 
   // Verify JWT Token with Backend
   useEffect(() => {
@@ -78,6 +79,27 @@ function DashboardLayout() {
           throw new Error(data.message || 'Server error');
         }
 
+        const backendUser = data.user;
+
+        const updatedUser = {
+          id: backendUser.id,
+          name: backendUser.name,
+          email: backendUser.email,
+          modes: backendUser.modes || ['client', 'worker'],
+          activeMode: backendUser.activeMode || 'client'
+        };
+
+        localStorage.setItem(
+          'kaamCurrentUser',
+          JSON.stringify(updatedUser)
+        );
+
+        localStorage.setItem(
+          'activeMode',
+          updatedUser.activeMode
+        );
+
+        setCurrentUser(updatedUser);
         setAuthStatus('authorized');
 
       } catch (error) {
@@ -86,6 +108,7 @@ function DashboardLayout() {
         if (error.message === 'INVALID_TOKEN') {
           localStorage.removeItem('kaamToken');
           localStorage.removeItem('kaamCurrentUser');
+          localStorage.removeItem('activeMode');
 
           setCurrentUser(null);
           setAuthStatus('unauthorized');
@@ -104,6 +127,9 @@ function DashboardLayout() {
     currentUser?.role === 'admin' ||
     currentUser?.activeMode === 'admin';
 
+  const isWorker =
+    !isAdmin && currentUser?.activeMode === 'worker';
+
   const workerPaths = [
     '/worker-dashboard',
     '/worker-jobs',
@@ -116,38 +142,57 @@ function DashboardLayout() {
     '/send-offer'
   ];
 
+  const clientPaths = [
+    '/client-dashboard',
+    '/post-task',
+    '/client-tasks',
+    '/browse-workers',
+    '/client-offers',
+    '/client-payments'
+  ];
+
   const isJobDetailsPage =
     location.pathname.startsWith('/job-details/');
 
-  const isWorker =
-    !isAdmin &&
-    (
-      workerPaths.includes(location.pathname) ||
-      isJobDetailsPage ||
-      (
-        location.pathname === '/profile' &&
-        (currentUser?.activeMode || currentUser?.role) === 'worker'
-      )
-    );
-
   // Dashboard Route Protection
   useEffect(() => {
-    if (!currentUser) {
+    if (
+      authStatus !== 'authorized' ||
+      !currentUser ||
+      isAdmin
+    ) {
       return;
     }
 
-    if (isAdmin && !location.pathname.startsWith('/admin-')) {
-      navigate('/admin-dashboard', { replace: true });
+    if (
+      isWorker &&
+      (
+        clientPaths.includes(location.pathname) ||
+        location.pathname === '/post-task'
+      )
+    ) {
+      navigate('/worker-dashboard', { replace: true });
       return;
     }
 
-    if (!isAdmin && location.pathname.startsWith('/admin-')) {
-      navigate(
-        isWorker ? '/worker-dashboard' : '/client-dashboard',
-        { replace: true }
-      );
+    if (
+      !isWorker &&
+      (
+        workerPaths.includes(location.pathname) ||
+        isJobDetailsPage
+      )
+    ) {
+      navigate('/client-dashboard', { replace: true });
     }
-  }, [currentUser, isAdmin, isWorker, location.pathname, navigate]);
+
+  }, [
+    authStatus,
+    currentUser,
+    isAdmin,
+    isWorker,
+    location.pathname,
+    navigate
+  ]);
 
   const adminMenuItems = [
     { title: 'Dashboard', path: '/admin-dashboard', icon: <FaHome /> },
@@ -182,51 +227,75 @@ function DashboardLayout() {
       ? workerMenuItems
       : clientMenuItems;
 
-  function switchMode() {
-    if (!currentUser || isAdmin) return;
+  // Switch Client / Worker Mode using Backend
+  async function switchMode() {
+    if (!currentUser || isAdmin || switchingMode) return;
+
+    const token = localStorage.getItem('kaamToken');
+
+    if (!token) {
+      navigate('/login', { replace: true });
+      return;
+    }
 
     const newMode = isWorker ? 'client' : 'worker';
 
-    const updatedUser = {
-      ...currentUser,
-      activeMode: newMode
-    };
-
-    localStorage.setItem(
-      'kaamCurrentUser',
-      JSON.stringify(updatedUser)
-    );
-
-    let users = [];
-
     try {
-      users = JSON.parse(localStorage.getItem('kaamUsers') || '[]');
-    } catch {
-      users = [];
+      setSwitchingMode(true);
+
+      const response = await fetch(
+        'http://localhost:5000/api/auth/switch-mode',
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            activeMode: newMode
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to switch mode');
+      }
+
+      const updatedUser = {
+        ...currentUser,
+        ...data.user
+      };
+
+      localStorage.setItem(
+        'kaamCurrentUser',
+        JSON.stringify(updatedUser)
+      );
+
+      localStorage.setItem('activeMode', newMode);
+
+      setCurrentUser(updatedUser);
+      setMenuOpen(false);
+
+      navigate(
+        newMode === 'worker'
+          ? '/worker-dashboard'
+          : '/client-dashboard'
+      );
+
+    } catch (error) {
+      alert(error.message || 'Mode switching failed.');
+    } finally {
+      setSwitchingMode(false);
     }
-
-    const updatedUsers = users.map(user =>
-      user.email?.toLowerCase() === currentUser.email?.toLowerCase()
-        ? { ...user, activeMode: newMode }
-        : user
-    );
-
-    localStorage.setItem('kaamUsers', JSON.stringify(updatedUsers));
-
-    setCurrentUser(updatedUser);
-    setMenuOpen(false);
-
-    navigate(
-      newMode === 'worker'
-        ? '/worker-dashboard'
-        : '/client-dashboard'
-    );
   }
 
   // Logout
   function handleLogout() {
     localStorage.removeItem('kaamToken');
     localStorage.removeItem('kaamCurrentUser');
+    localStorage.removeItem('activeMode');
 
     setCurrentUser(null);
     setAuthStatus('unauthorized');
@@ -234,7 +303,6 @@ function DashboardLayout() {
     navigate('/login', { replace: true });
   }
 
-  // Authentication Loading
   if (authStatus === 'checking') {
     return (
       <div className="text-center p-5">
@@ -243,7 +311,6 @@ function DashboardLayout() {
     );
   }
 
-  // Backend Connection Error
   if (authStatus === 'error') {
     return (
       <div className="text-center p-5">
@@ -299,8 +366,8 @@ function DashboardLayout() {
               {isAdmin
                 ? 'Admin Account'
                 : isWorker
-                  ? 'Worker Account'
-                  : 'Client Account'}
+                  ? 'Worker Mode'
+                  : 'Client Mode'}
             </span>
           </div>
         </div>
@@ -333,12 +400,15 @@ function DashboardLayout() {
             <button
               className="sidebar-link sidebar-action"
               onClick={switchMode}
+              disabled={switchingMode}
             >
               <span className="sidebar-link-icon">
                 <FaExchangeAlt />
               </span>
 
-              Switch to {isWorker ? 'Client' : 'Worker'}
+              {switchingMode
+                ? 'Switching...'
+                : `Switch to ${isWorker ? 'Client' : 'Worker'}`}
             </button>
           )}
 

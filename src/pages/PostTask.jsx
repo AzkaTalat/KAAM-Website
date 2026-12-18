@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { FaBriefcase } from 'react-icons/fa';
 
 import { addNotification } from '../utils/notifications';
+import { apiRequest } from '../utils/api';
 
 function PostTask() {
   const navigate = useNavigate();
@@ -19,6 +20,8 @@ function PostTask() {
   });
 
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
@@ -27,8 +30,18 @@ function PostTask() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    setMessage('');
+    setError('');
+
+    const token = localStorage.getItem('kaamToken');
+
+    if (!token) {
+      navigate('/login');
+      return;
+    }
 
     const currentUser = JSON.parse(
       localStorage.getItem('kaamCurrentUser') || 'null'
@@ -39,49 +52,47 @@ function PostTask() {
       return;
     }
 
-    const tasks = JSON.parse(
-      localStorage.getItem('kaamTasks') || '[]'
-    );
-
     const skillsArray = formData.requiredSkills
       .split(',')
       .map(skill => skill.trim())
       .filter(skill => skill.length > 0);
 
-    const newTask = {
-      id: Date.now(),
-      ...formData,
-      requiredSkills: skillsArray,
-      budget: Number(formData.budget),
-      clientEmail: currentUser.email,
-      clientName: currentUser.name,
-      status: 'Open',
-      createdAt: new Date().toISOString()
-    };
+    try {
+      setLoading(true);
 
-    localStorage.setItem(
-      'kaamTasks',
-      JSON.stringify([...tasks, newTask])
-    );
+      await apiRequest('/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...formData,
+          requiredSkills: skillsArray,
+          budget: Number(formData.budget)
+        })
+      });
 
-    addNotification({
-      recipientEmail: 'admin@kaam.com',
-      title: 'New Task Posted',
-      message: `${currentUser.name || 'A client'} has posted a new task "${newTask.title}" in ${newTask.category}. Budget: PKR ${newTask.budget.toLocaleString()}.`,
-      type: 'task'
-    });
+      addNotification({
+        recipientEmail: 'admin@kaam.com',
+        title: 'New Task Posted',
+        message: `${currentUser.name || 'A client'} has posted a new task "${formData.title}" in ${formData.category}. Budget: PKR ${Number(formData.budget).toLocaleString()}.`,
+        type: 'task'
+      });
 
-    setMessage('Your task has been posted successfully!');
+      setMessage('Your task has been posted successfully!');
 
-    setFormData({
-      title: '',
-      category: '',
-      description: '',
-      requiredSkills: '',
-      location: '',
-      budget: '',
-      deadline: ''
-    });
+      setFormData({
+        title: '',
+        category: '',
+        description: '',
+        requiredSkills: '',
+        location: '',
+        budget: '',
+        deadline: ''
+      });
+
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -102,6 +113,12 @@ function PostTask() {
             {message && (
               <div className="alert alert-success">
                 {message}
+              </div>
+            )}
+
+            {error && (
+              <div className="alert alert-danger">
+                {error}
               </div>
             )}
 
@@ -174,7 +191,6 @@ function PostTask() {
                 </small>
               </div>
 
-              {/* Location Field */}
               <div className="mb-3">
                 <label className="form-label fw-semibold">
                   Task Location
@@ -224,8 +240,9 @@ function PostTask() {
               <button
                 type="submit"
                 className="btn btn-primary w-100 py-2"
+                disabled={loading}
               >
-                Post Task
+                {loading ? 'Posting Task...' : 'Post Task'}
               </button>
 
             </form>

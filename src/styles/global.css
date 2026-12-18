@@ -680,35 +680,38 @@ a {
   background: var(--kaam-bg);
 }
 
-/* Sidebar */
+/* ==============================
+   DASHBOARD SIDEBAR
+============================== */
 
 .dashboard-layout .dashboard-sidebar {
   width: 255px;
   min-width: 255px;
   height: 100vh;
-  min-height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   left: 0;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  padding: 25px 16px;
+  padding: 15px 14px;
   background: var(--kaam-dark);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .sidebar-brand {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px 25px;
+  padding: 0 12px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .sidebar-brand h3 {
   color: white;
-  font-size: 27px;
+  font-size: 25px;
   font-weight: 800;
   margin: 0;
 }
@@ -728,21 +731,23 @@ a {
 .sidebar-user-info {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 22px 10px;
+  gap: 10px;
+  padding: 13px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .sidebar-user-icon {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(255, 255, 255, 0.12);
   color: white;
   border-radius: 50%;
-  font-size: 25px;
+  font-size: 23px;
+  flex-shrink: 0;
 }
 
 .sidebar-user-info h6 {
@@ -758,35 +763,40 @@ a {
 
 .sidebar-menu-label {
   color: #A8BBC3;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 1.2px;
-  margin: 25px 12px 12px;
+  margin: 14px 12px 7px;
+  flex-shrink: 0;
 }
 
 .dashboard-layout .sidebar-navigation {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .dashboard-layout .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 11px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 8px 12px;
   color: #D5E0E4;
   background: transparent;
   border: none;
   border-radius: 9px;
   text-decoration: none;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
   transition: 0.2s ease;
+  flex-shrink: 0;
 }
 
 .dashboard-layout .sidebar-link:hover,
@@ -800,16 +810,18 @@ a {
   align-items: center;
   justify-content: center;
   width: 19px;
-  font-size: 16px;
+  font-size: 15px;
+  flex-shrink: 0;
 }
 
 .sidebar-bottom {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
   margin-top: auto;
-  padding-top: 25px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
 }
 
 .dashboard-layout .sidebar-action {
@@ -821,11 +833,14 @@ a {
   color: white;
 }
 
-/* Dashboard Main Content */
+/* ==============================
+   DASHBOARD MAIN CONTENT
+============================== */
 
 .dashboard-content {
   flex: 1;
   min-width: 0;
+  margin-left: 0;
   padding: 0 30px 35px;
 }
 
@@ -879,7 +894,9 @@ a {
   padding-bottom: 25px;
 }
 
-/* Dashboard Welcome */
+/* ==============================
+   DASHBOARD WELCOME
+============================== */
 
 .dashboard-page-content .dashboard-welcome {
   background: var(--kaam-dark);
@@ -905,7 +922,9 @@ a {
   font-size: 14px;
 }
 
-/* Dashboard Statistics */
+/* ==============================
+   DASHBOARD STATISTICS
+============================== */
 
 .dashboard-page-content .stat-card {
   height: 100%;
@@ -940,7 +959,9 @@ a {
   flex-shrink: 0;
 }
 
-/* Quick Actions */
+/* ==============================
+   QUICK ACTIONS
+============================== */
 
 .dashboard-page-content .quick-action {
   display: block;
@@ -980,7 +1001,9 @@ a {
   line-height: 1.7;
 }
 
-/* Dashboard Sections and Tables */
+/* ==============================
+   DASHBOARD SECTIONS AND TABLES
+============================== */
 
 .dashboard-page-content .dashboard-section {
   padding: 24px;
@@ -1030,14 +1053,16 @@ a {
   color: var(--kaam-green);
 }
 
-/* Dashboard Overlay */
+/* ==============================
+   DASHBOARD OVERLAY
+============================== */
 
 .dashboard-overlay {
   display: none;
 }
 
 /* ==============================
-   RESPONSIVE
+   RESPONSIVE DESIGN
 ============================== */
 
 @media (max-width: 991px) {
@@ -1046,9 +1071,12 @@ a {
     top: 0;
     left: -280px;
     width: 255px;
+    min-width: 255px;
     height: 100vh;
-    min-height: 100vh;
+    height: 100dvh;
+    padding: 15px 14px;
     transition: left 0.25s ease;
+    overflow: hidden;
   }
 
   .dashboard-layout .dashboard-sidebar.show {
@@ -1073,6 +1101,7 @@ a {
 
   .dashboard-content {
     width: 100%;
+    min-width: 0;
     padding: 0 22px 30px;
   }
 }
@@ -1153,6 +1182,7 @@ a {
 ===================================== */
 
 /* Prevent horizontal overflow */
+
 html,
 body,
 #root {
@@ -1167,6 +1197,7 @@ video {
 }
 
 /* Tablet and smaller laptops */
+
 @media (max-width: 991px) {
   .container {
     max-width: 100%;
@@ -1204,6 +1235,7 @@ video {
 }
 
 /* Mobile devices */
+
 @media (max-width: 767px) {
   .container {
     padding-left: 16px;
@@ -1278,6 +1310,7 @@ video {
 }
 
 /* Small mobile devices */
+
 @media (max-width: 480px) {
   .hero-title {
     font-size: 31px;
@@ -1332,7 +1365,45 @@ video {
     font-size: 23px;
   }
 }
-/* Password Show / Hide Button */
+
+/* ==============================
+   SHORT SCREEN SIDEBAR
+============================== */
+
+@media (max-height: 750px) and (min-width: 992px) {
+  .dashboard-layout .dashboard-sidebar {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .sidebar-brand {
+    padding-bottom: 9px;
+  }
+
+  .sidebar-user-info {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .sidebar-menu-label {
+    margin-top: 9px;
+    margin-bottom: 5px;
+  }
+
+  .dashboard-layout .sidebar-link {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 11px;
+  }
+
+  .sidebar-bottom {
+    padding-top: 7px;
+  }
+}
+
+/* ==============================
+   PASSWORD SHOW / HIDE BUTTON
+============================== */
 
 .password-input {
   position: relative;

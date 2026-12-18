@@ -1,10 +1,16 @@
+
 const API_BASE_URL = 'http://localhost:5000/api';
 
 export async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem('kaamToken');
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...(token && {
+        Authorization: `Bearer ${token}`
+      }),
       ...options.headers
     }
   });

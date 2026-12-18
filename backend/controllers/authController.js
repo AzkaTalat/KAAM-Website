@@ -7,17 +7,26 @@ const generateToken = (user) => {
   return jwt.sign(
     {
       id: user._id,
-      role: user.role
+      activeMode: user.activeMode
     },
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
   );
 };
 
+// User response
+const getUserData = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  modes: user.modes,
+  activeMode: user.activeMode
+});
+
 // Signup Controller
 const signup = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
 
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
@@ -28,15 +37,6 @@ const signup = async (req, res) => {
     if (password.length < 6) {
       return res.status(400).json({
         message: 'Password must be at least 6 characters'
-      });
-    }
-
-    // Only Client and Worker registration allowed
-    const selectedRole = role || 'client';
-
-    if (!['client', 'worker'].includes(selectedRole)) {
-      return res.status(400).json({
-        message: 'Invalid account type'
       });
     }
 
@@ -56,7 +56,8 @@ const signup = async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password,
-      role: selectedRole
+      modes: ['client', 'worker'],
+      activeMode: 'client'
     });
 
     const token = generateToken(user);
@@ -64,12 +65,7 @@ const signup = async (req, res) => {
     return res.status(201).json({
       message: 'Account created successfully',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
+      user: getUserData(user)
     });
 
   } catch (error) {
@@ -101,17 +97,19 @@ const login = async (req, res) => {
       });
     }
 
+    // Support existing accounts during migration
+    if (!user.modes || user.modes.length === 0) {
+      user.modes = ['client', 'worker'];
+      user.activeMode = 'client';
+      await user.save();
+    }
+
     const token = generateToken(user);
 
     return res.status(200).json({
       message: 'Login successful',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
+      user: getUserData(user)
     });
 
   } catch (error) {

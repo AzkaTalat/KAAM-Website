@@ -49,18 +49,17 @@ function Login() {
         throw new Error('Invalid login response from server.');
       }
 
-      const activeMode =
-        loggedInUser.role === 'admin'
-          ? 'admin'
-          : loggedInUser.role === 'worker'
-            ? 'worker'
-            : 'client';
+      // Get available modes
+      const modes = loggedInUser.modes || ['client', 'worker'];
+
+      // Get active mode
+      const activeMode = loggedInUser.activeMode || 'client';
 
       const currentUser = {
         id: loggedInUser.id,
         name: loggedInUser.name,
         email: loggedInUser.email,
-        role: loggedInUser.role,
+        modes,
         activeMode
       };
 
@@ -73,9 +72,10 @@ function Login() {
         JSON.stringify(currentUser)
       );
 
-      if (activeMode === 'admin') {
-        navigate('/admin-dashboard');
-      } else if (activeMode === 'worker') {
+      // Save active mode
+      localStorage.setItem('activeMode', activeMode);
+
+      if (activeMode === 'worker') {
         navigate('/worker-dashboard');
       } else {
         navigate('/client-dashboard');

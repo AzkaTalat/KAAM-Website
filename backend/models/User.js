@@ -24,7 +24,13 @@ const userSchema = new mongoose.Schema(
       minlength: 6
     },
 
-    role: {
+    modes: {
+      type: [String],
+      enum: ['client', 'worker'],
+      default: ['client', 'worker']
+    },
+
+    activeMode: {
       type: String,
       enum: ['client', 'worker'],
       default: 'client'
