@@ -7,10 +7,10 @@ const connectDB = require('./config/db');
 
 const authRoutes = require('./routes/authRoutes');
 const taskRoutes = require('./routes/taskRoutes');
+const offerRoutes = require('./routes/offerRoutes');
 
 const app = express();
 
-// Middleware
 app.use(cors({
   origin: [
     'http://localhost:5173',
@@ -20,20 +20,16 @@ app.use(cors({
 
 app.use(express.json());
 
-// Home API
 app.get('/', (req, res) => {
   res.json({
     message: 'KAAM API is running successfully!'
   });
 });
 
-// Authentication Routes
 app.use('/api/auth', authRoutes);
-
-// Task Routes
 app.use('/api/tasks', taskRoutes);
+app.use('/api/offers', offerRoutes);
 
-// Server
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {

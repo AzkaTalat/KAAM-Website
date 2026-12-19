@@ -1432,3 +1432,108 @@ video {
 .password-toggle:hover {
   color: #0F9D6A;
 }
+
+/* =====================================
+   KAAM FIXED FULL HEIGHT DASHBOARD DRAWER
+===================================== */
+
+/* Dashboard layout */
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+  background: var(--kaam-bg);
+}
+
+/* Desktop Sidebar */
+.dashboard-layout .dashboard-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 255px;
+  min-width: 255px;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  padding: 15px 14px;
+  background: var(--kaam-dark);
+  overflow: hidden;
+}
+
+/* Sidebar Navigation */
+.dashboard-layout .sidebar-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.25) transparent;
+  overscroll-behavior: contain;
+}
+
+/* Sidebar Bottom Actions */
+.sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.12);
+  flex-shrink: 0;
+  background: var(--kaam-dark);
+}
+
+/* Main Dashboard Content */
+.dashboard-content {
+  flex: 1;
+  min-width: 0;
+  margin-left: 255px;
+  padding: 0 30px 35px;
+}
+
+/* Mobile and Tablet Drawer */
+@media (max-width: 991px) {
+  .dashboard-layout .dashboard-sidebar {
+    position: fixed;
+    top: 0;
+    left: -280px;
+    width: 255px;
+    min-width: 255px;
+    height: 100vh;
+    height: 100dvh;
+    padding: 15px 14px;
+    transition: left 0.25s ease;
+    overflow: hidden;
+  }
+
+  .dashboard-layout .dashboard-sidebar.show {
+    left: 0;
+  }
+
+  .dashboard-content {
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+    padding: 0 22px 30px;
+  }
+
+  .dashboard-layout .sidebar-navigation {
+    overflow-y: auto;
+  }
+}
+
+/* Short Desktop Screens */
+@media (max-height: 750px) and (min-width: 992px) {
+  .dashboard-layout .dashboard-sidebar {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .dashboard-layout .sidebar-navigation {
+    overflow-y: auto;
+  }
+}

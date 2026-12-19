@@ -39,10 +39,4 @@ const offerSchema = new mongoose.Schema(
   }
 );
 
-// One active offer per worker for the same task
-offerSchema.index(
-  { task: 1, worker: 1 },
-  { unique: true }
-);
-
 module.exports = mongoose.model('Offer', offerSchema);

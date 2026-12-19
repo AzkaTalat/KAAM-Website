@@ -49,6 +49,23 @@ const taskSchema = new mongoose.Schema(
       required: true
     },
 
+    assignedWorker: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+
+    acceptedOffer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Offer',
+      default: null
+    },
+
+    agreedAmount: {
+      type: Number,
+      default: null
+    },
+
     status: {
       type: String,
       enum: ['Open', 'In Progress', 'Completed', 'Cancelled'],
