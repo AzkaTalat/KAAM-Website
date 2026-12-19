@@ -1,5 +1,6 @@
 
 const Task = require('../models/Task');
+const Offer = require('../models/Offer');
 
 // Create New Task
 const createTask = async (req, res) => {
@@ -49,19 +50,17 @@ const createTask = async (req, res) => {
       message: 'Task posted successfully!',
       task
     });
-
   } catch (error) {
-    res.status(500).json({
-      message: error.message
-    });
+    res.status(500).json({ message: error.message });
   }
 };
 
-// Get All Open Tasks
+// Get All Open Tasks (excluding own tasks)
 const getAllTasks = async (req, res) => {
   try {
     const tasks = await Task.find({
-      status: 'Open'
+      status: 'Open',
+      owner: { $ne: req.user._id }
     })
       .populate('owner', 'name email')
       .sort({ createdAt: -1 });
@@ -70,11 +69,8 @@ const getAllTasks = async (req, res) => {
       count: tasks.length,
       tasks
     });
-
   } catch (error) {
-    res.status(500).json({
-      message: error.message
-    });
+    res.status(500).json({ message: error.message });
   }
 };
 
@@ -83,17 +79,16 @@ const getMyTasks = async (req, res) => {
   try {
     const tasks = await Task.find({
       owner: req.user._id
-    }).sort({ createdAt: -1 });
+    })
+      .populate('assignedWorker', 'name email')
+      .sort({ createdAt: -1 });
 
     res.status(200).json({
       count: tasks.length,
       tasks
     });
-
   } catch (error) {
-    res.status(500).json({
-      message: error.message
-    });
+    res.status(500).json({ message: error.message });
   }
 };
 
@@ -101,7 +96,8 @@ const getMyTasks = async (req, res) => {
 const getTaskById = async (req, res) => {
   try {
     const task = await Task.findById(req.params.id)
-      .populate('owner', 'name email');
+      .populate('owner', 'name email')
+      .populate('assignedWorker', 'name email');
 
     if (!task) {
       return res.status(404).json({
@@ -110,7 +106,6 @@ const getTaskById = async (req, res) => {
     }
 
     res.status(200).json({ task });
-
   } catch (error) {
     res.status(400).json({
       message: 'Invalid task ID.'
@@ -118,7 +113,7 @@ const getTaskById = async (req, res) => {
   }
 };
 
-// Update Task
+// Update Task Details
 const updateTask = async (req, res) => {
   try {
     const task = await Task.findById(req.params.id);
@@ -163,11 +158,67 @@ const updateTask = async (req, res) => {
       message: 'Task updated successfully!',
       task
     });
-
   } catch (error) {
-    res.status(400).json({
-      message: error.message
+    res.status(400).json({ message: error.message });
+  }
+};
+
+// Update Task Status
+const updateTaskStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+
+    if (!['Completed', 'Cancelled'].includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid task status.'
+      });
+    }
+
+    const task = await Task.findById(req.params.id);
+
+    if (!task) {
+      return res.status(404).json({
+        message: 'Task not found.'
+      });
+    }
+
+    if (task.owner.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        message: 'You can only update your own tasks.'
+      });
+    }
+
+    if (status === 'Completed' && task.status !== 'In Progress') {
+      return res.status(400).json({
+        message: 'Only tasks in progress can be completed.'
+      });
+    }
+
+    if (
+      status === 'Cancelled' &&
+      !['Open', 'In Progress'].includes(task.status)
+    ) {
+      return res.status(400).json({
+        message: 'This task cannot be cancelled.'
+      });
+    }
+
+    task.status = status;
+    await task.save();
+
+    if (status === 'Cancelled') {
+      await Offer.updateMany(
+        { task: task._id, status: 'Pending' },
+        { $set: { status: 'Rejected' } }
+      );
+    }
+
+    res.status(200).json({
+      message: `Task marked as ${status}.`,
+      task
     });
+  } catch (error) {
+    res.status(400).json({ message: error.message });
   }
 };
 
@@ -194,12 +245,16 @@ const deleteTask = async (req, res) => {
       });
     }
 
+    await Offer.updateMany(
+      { task: task._id, status: 'Pending' },
+      { $set: { status: 'Rejected' } }
+    );
+
     await task.deleteOne();
 
     res.status(200).json({
       message: 'Task deleted successfully!'
     });
-
   } catch (error) {
     res.status(400).json({
       message: 'Invalid task ID.'
@@ -213,5 +268,6 @@ module.exports = {
   getMyTasks,
   getTaskById,
   updateTask,
+  updateTaskStatus,
   deleteTask
 };
