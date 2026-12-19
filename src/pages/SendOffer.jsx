@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaArrowLeft } from 'react-icons/fa';
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
 
-function readStorage(key, fallback = []) {
+function readStorage(key, fallback = null) {
   try {
     return JSON.parse(
       localStorage.getItem(key) || JSON.stringify(fallback)
@@ -19,7 +20,7 @@ function SendOffer() {
   const navigate = useNavigate();
 
   const job = location.state?.job;
-  const currentUser = readStorage('kaamCurrentUser', null);
+  const currentUser = readStorage('kaamCurrentUser');
 
   const [offerData, setOfferData] = useState({
     amount: '',
@@ -28,16 +29,15 @@ function SendOffer() {
 
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   if (!job) {
     return (
       <div className="container py-5 text-center">
         <h3>Job Not Selected</h3>
-
         <p className="text-muted">
           Please select a job before sending an offer.
         </p>
-
         <button
           type="button"
           className="btn btn-primary"
@@ -59,7 +59,7 @@ function SendOffer() {
     setSuccess('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!currentUser) {
@@ -68,9 +68,7 @@ function SendOffer() {
     }
 
     if (!currentUser.email) {
-      setError(
-        'Your account information is incomplete. Please log in again.'
-      );
+      setError('Please log in again.');
       return;
     }
 
@@ -78,7 +76,7 @@ function SendOffer() {
     const message = offerData.message.trim();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Please enter a valid offer amount greater than zero.');
+      setError('Please enter a valid offer amount.');
       return;
     }
 
@@ -87,84 +85,51 @@ function SendOffer() {
       return;
     }
 
-    const tasks = readStorage('kaamTasks', []);
-
-    const latestJob = tasks.find(
-      (task) => String(task.id) === String(job.id)
-    );
-
-    if (!latestJob || latestJob.status !== 'Open') {
-      setError(
-        'This task is no longer available. Please browse other jobs.'
-      );
+    if (!job._id) {
+      setError('Invalid task. Please go back and select a job again.');
       return;
     }
 
-    if (
-      latestJob.clientEmail?.toLowerCase() ===
-      currentUser.email.toLowerCase()
-    ) {
-      setError('You cannot send an offer on your own task.');
-      return;
+    try {
+      setLoading(true);
+      setError('');
+      setSuccess('');
+
+      const data = await apiRequest('/offers', {
+        method: 'POST',
+        body: JSON.stringify({
+          taskId: job._id,
+          amount,
+          message
+        })
+      });
+
+      setSuccess(data.message || 'Your offer has been submitted successfully!');
+
+      const clientEmail = job.owner?.email;
+
+      if (clientEmail) {
+        addNotification({
+          recipientEmail: clientEmail,
+          title: 'New Offer Received',
+          message: `${currentUser.name || 'A worker'} submitted an offer of PKR ${amount.toLocaleString()} for your task "${job.title}".`,
+          type: 'offer'
+        });
+      }
+
+      setOfferData({
+        amount: '',
+        message: ''
+      });
+
+    } catch (err) {
+      setError(err.message || 'Unable to submit your offer.');
+    } finally {
+      setLoading(false);
     }
-
-    const offers = readStorage('kaamOffers', []);
-
-    const alreadySubmitted = offers.some((offer) => {
-      const sameJob = String(offer.jobId) === String(job.id);
-
-      const sameWorker =
-        offer.workerEmail?.toLowerCase() ===
-        currentUser.email.toLowerCase();
-
-      const activeOffer = ['Pending', 'Accepted'].includes(
-        offer.status
-      );
-
-      return sameJob && sameWorker && activeOffer;
-    });
-
-    if (alreadySubmitted) {
-      setError(
-        'You have already submitted an active offer for this task.'
-      );
-      return;
-    }
-
-    const newOffer = {
-      id: Date.now(),
-      jobId: latestJob.id,
-      jobTitle: latestJob.title,
-      clientEmail: latestJob.clientEmail,
-      clientName: latestJob.clientName,
-      workerName: currentUser.name || 'Worker',
-      workerEmail: currentUser.email,
-      amount,
-      message,
-      status: 'Pending',
-      submittedAt: new Date().toISOString()
-    };
-
-    localStorage.setItem(
-      'kaamOffers',
-      JSON.stringify([...offers, newOffer])
-    );
-
-    // Notify the client about the new offer.
-    addNotification({
-      recipientEmail: latestJob.clientEmail,
-      title: 'New Offer Received',
-      message: `${currentUser.name || 'A worker'} submitted an offer of PKR ${amount.toLocaleString()} for your task "${latestJob.title}".`,
-      type: 'offer'
-    });
-
-    setSuccess('Your offer has been submitted successfully!');
-
-    setOfferData({
-      amount: '',
-      message: ''
-    });
   };
+
+  const clientName = job.owner?.name || job.clientName || 'Client';
 
   return (
     <div className="container py-5">
@@ -185,7 +150,6 @@ function SendOffer() {
 
           <div className="text-center mb-4">
             <h2 className="fw-bold">Send Your Offer</h2>
-
             <p className="text-muted">
               Submit your proposal to the client.
             </p>
@@ -199,7 +163,7 @@ function SendOffer() {
             <p>{job.description}</p>
 
             <p className="mb-1">
-              <strong>Client:</strong> {job.clientName}
+              <strong>Client:</strong> {clientName}
             </p>
 
             <p className="mb-0">
@@ -266,8 +230,9 @@ function SendOffer() {
               <button
                 type="submit"
                 className="btn btn-primary w-100 py-2"
+                disabled={loading}
               >
-                Submit Offer
+                {loading ? 'Submitting...' : 'Submit Offer'}
               </button>
 
             </form>

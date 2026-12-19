@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { Link } from 'react-router-dom';
 
@@ -15,11 +16,11 @@ import { useSavedJobs } from '../context/SavedJobsContext';
 function JobCard({ job, workerSkills = [], currentUser }) {
   const { saveJob, removeJob, isSaved } = useSavedJobs();
 
-  const jobId = job.id || job._id;
+  const jobId = job._id || job.id;
   const saved = isSaved(jobId);
 
   const isOwnTask =
-    job.clientEmail?.toLowerCase() ===
+    job.owner?.email?.toLowerCase() ===
     currentUser?.email?.toLowerCase();
 
   const requiredSkills = Array.isArray(job.requiredSkills)
@@ -27,6 +28,12 @@ function JobCard({ job, workerSkills = [], currentUser }) {
     : typeof job.requiredSkills === 'string'
       ? job.requiredSkills.split(',').map(skill => skill.trim())
       : [];
+
+  const clientName = job.owner?.name || job.clientName || 'Client';
+
+  const deadline = job.deadline
+    ? new Date(job.deadline).toLocaleDateString()
+    : 'Not specified';
 
   function handleSave() {
     if (saved) {
@@ -42,7 +49,7 @@ function JobCard({ job, workerSkills = [], currentUser }) {
 
         <div className="d-flex justify-content-between align-items-center mb-3">
           <span className={`badge ${isOwnTask ? 'bg-secondary' : 'bg-success'}`}>
-            {isOwnTask ? 'Your Task' : 'Open'}
+            {isOwnTask ? 'Your Task' : job.status}
           </span>
 
           <FaBriefcase className="text-success" size={20} />
@@ -67,9 +74,9 @@ function JobCard({ job, workerSkills = [], currentUser }) {
             </small>
 
             <div className="d-flex flex-wrap gap-2">
-              {requiredSkills.map(skill => (
+              {requiredSkills.map((skill, index) => (
                 <span
-                  key={skill}
+                  key={`${skill}-${index}`}
                   className={`badge ${
                     workerSkills.includes(String(skill).toLowerCase())
                       ? 'bg-success'
@@ -94,7 +101,7 @@ function JobCard({ job, workerSkills = [], currentUser }) {
 
         <p className="mb-2">
           <FaCalendarAlt className="me-2 text-success" />
-          Deadline: {job.deadline || 'Not specified'}
+          Deadline: {deadline}
         </p>
 
         <p className="mb-3">
@@ -103,7 +110,7 @@ function JobCard({ job, workerSkills = [], currentUser }) {
         </p>
 
         <p className="text-muted small mb-3">
-          Posted by: {job.clientName || 'Client'}
+          Posted by: {clientName}
         </p>
 
         <div className="d-flex flex-column gap-2 mt-auto">
@@ -124,7 +131,10 @@ function JobCard({ job, workerSkills = [], currentUser }) {
               } w-100`}
               onClick={handleSave}
             >
-              {saved ? <FaBookmark className="me-2" /> : <FaRegBookmark className="me-2" />}
+              {saved
+                ? <FaBookmark className="me-2" />
+                : <FaRegBookmark className="me-2" />
+              }
               {saved ? 'Remove Saved Job' : 'Save Job'}
             </button>
           )}

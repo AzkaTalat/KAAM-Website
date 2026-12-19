@@ -12,6 +12,8 @@ import {
   FaPaperPlane
 } from 'react-icons/fa';
 
+import { apiRequest } from '../utils/api';
+
 function readStorage(key, fallback = null) {
   try {
     return JSON.parse(
@@ -28,8 +30,9 @@ function JobDetails() {
 
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const currentUser = readStorage('kaamCurrentUser', null);
+  const currentUser = readStorage('kaamCurrentUser');
 
   useEffect(() => {
     if (!currentUser?.email) {
@@ -37,21 +40,42 @@ function JobDetails() {
       return;
     }
 
-    const savedTasks = readStorage('kaamTasks', []);
-    const tasks = Array.isArray(savedTasks) ? savedTasks : [];
+    let isMounted = true;
 
-    const selectedJob = tasks.find(
-      (task) => String(task.id) === String(jobId)
-    );
+    async function fetchJob() {
+      try {
+        setLoading(true);
+        setError('');
 
-    setJob(selectedJob || null);
-    setLoading(false);
+        const data = await apiRequest(`/tasks/${jobId}`);
+
+        if (isMounted) {
+          setJob(data.task || null);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || 'Unable to load job details.');
+          setJob(null);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchJob();
+
+    return () => {
+      isMounted = false;
+    };
   }, [jobId, navigate, currentUser?.email]);
 
   if (loading) {
     return (
       <div className="container py-5 text-center">
-        <p>Loading job details...</p>
+        <div className="spinner-border text-success" />
+        <p className="text-muted mt-3">Loading job details...</p>
       </div>
     );
   }
@@ -64,7 +88,7 @@ function JobDetails() {
         <h4>Job Not Found</h4>
 
         <p className="text-muted">
-          This job may have been deleted or is no longer available.
+          {error || 'This job may have been deleted or is no longer available.'}
         </p>
 
         <button
@@ -79,13 +103,20 @@ function JobDetails() {
   }
 
   const isOwnTask =
-    job.clientEmail?.toLowerCase() ===
+    job.owner?.email?.toLowerCase() ===
     currentUser?.email?.toLowerCase();
 
   const canSendOffer = job.status === 'Open' && !isOwnTask;
 
+  const clientName = job.owner?.name || 'Client';
+
+  const deadline = job.deadline
+    ? new Date(job.deadline).toLocaleDateString()
+    : 'Not specified';
+
   return (
     <div className="container py-5">
+
       <button
         type="button"
         className="btn btn-link text-success text-decoration-none d-inline-flex align-items-center mb-4 p-0"
@@ -96,13 +127,16 @@ function JobDetails() {
       </button>
 
       <div className="card border-0 shadow-sm p-4 p-md-5">
+
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-          <span className="badge bg-success">
-            {job.status || 'Open'}
+          <span className={`badge ${
+            job.status === 'Open' ? 'bg-success' : 'bg-secondary'
+          }`}>
+            {job.status}
           </span>
 
           <span className="text-muted small">
-            Job ID: {job.id}
+            Job ID: {job._id}
           </span>
         </div>
 
@@ -125,6 +159,7 @@ function JobDetails() {
         <h5 className="fw-bold mb-4">Job Information</h5>
 
         <div className="row g-4">
+
           <div className="col-md-6">
             <div className="d-flex align-items-center gap-3">
               <FaMoneyBillWave className="text-success" size={22} />
@@ -142,9 +177,7 @@ function JobDetails() {
               <FaCalendarAlt className="text-success" size={22} />
               <div>
                 <small className="text-muted">Deadline</small>
-                <h6 className="mb-0 fw-bold">
-                  {job.deadline || 'Not specified'}
-                </h6>
+                <h6 className="mb-0 fw-bold">{deadline}</h6>
               </div>
             </div>
           </div>
@@ -166,9 +199,7 @@ function JobDetails() {
               <FaUser className="text-success" size={22} />
               <div>
                 <small className="text-muted">Posted By</small>
-                <h6 className="mb-0 fw-bold">
-                  {job.clientName || 'Client'}
-                </h6>
+                <h6 className="mb-0 fw-bold">{clientName}</h6>
               </div>
             </div>
           </div>
@@ -184,6 +215,7 @@ function JobDetails() {
               </div>
             </div>
           </div>
+
         </div>
 
         <hr className="my-4" />
@@ -206,6 +238,7 @@ function JobDetails() {
             This job is no longer open for offers.
           </div>
         )}
+
       </div>
     </div>
   );

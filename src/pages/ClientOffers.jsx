@@ -4,50 +4,42 @@ import {
   FaCheck,
   FaTimes
 } from 'react-icons/fa';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
 
 function readStorage(key) {
   try {
-    const data = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(data) ? data : [];
+    return JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
-    return [];
+    return null;
   }
 }
 
 function ClientOffers() {
   const navigate = useNavigate();
-  const location = useLocation();
 
-  const currentUser = (() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem('kaamCurrentUser') || 'null'
-      );
-    } catch {
-      return null;
-    }
-  })();
+  const currentUser = readStorage('kaamCurrentUser');
 
   const [offers, setOffers] = useState([]);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState(null);
 
-  function loadOffers() {
-    const allOffers = readStorage('kaamOffers');
+  async function loadOffers() {
+    try {
+      setError('');
 
-    const currentEmail = String(
-      currentUser?.email || ''
-    ).trim().toLowerCase();
+      const data = await apiRequest('/offers/received');
 
-    const myOffers = allOffers.filter(
-      offer =>
-        String(offer.clientEmail || '')
-          .trim()
-          .toLowerCase() === currentEmail
-    );
-
-    setOffers(myOffers);
+      setOffers(Array.isArray(data.offers) ? data.offers : []);
+    } catch (err) {
+      setError(err.message || 'Unable to load received offers.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -57,9 +49,9 @@ function ClientOffers() {
     }
 
     loadOffers();
-  }, [location.key, currentUser?.email]);
+  }, [navigate, currentUser?.email]);
 
-  function updateOfferStatus(offerId, newStatus) {
+  async function updateOfferStatus(offerId, newStatus) {
     const action = newStatus === 'Accepted' ? 'accept' : 'reject';
 
     const confirmed = window.confirm(
@@ -68,125 +60,81 @@ function ClientOffers() {
 
     if (!confirmed) return;
 
-    const allOffers = readStorage('kaamOffers');
-
-    const selectedOffer = allOffers.find(
-      offer => String(offer.id) === String(offerId)
+    const selectedOffer = offers.find(
+      offer => String(offer._id) === String(offerId)
     );
 
     if (!selectedOffer) {
-      setMessage('Offer not found.');
+      setError('Offer not found.');
       return;
     }
 
     if (selectedOffer.status !== 'Pending') {
-      setMessage('This offer has already been processed.');
+      setError('This offer has already been processed.');
       return;
     }
 
-    if (newStatus === 'Accepted') {
-      const allTasks = readStorage('kaamTasks');
+    try {
+      setProcessingId(offerId);
+      setError('');
+      setMessage('');
 
-      const selectedTask = allTasks.find(
-        task => String(task.id) === String(selectedOffer.jobId)
-      );
+      const task = selectedOffer.task;
+      const taskTitle = task?.title || 'your task';
 
-      if (!selectedTask || selectedTask.status !== 'Open') {
-        setMessage('This task is no longer available.');
-        return;
-      }
-
-      const updatedTasks = allTasks.map(task =>
-        String(task.id) === String(selectedOffer.jobId)
-          ? {
-              ...task,
-              status: 'In Progress',
-              assignedWorkerEmail: selectedOffer.workerEmail,
-              assignedWorkerName: selectedOffer.workerName,
-              acceptedOfferId: selectedOffer.id,
-              agreedAmount: Number(selectedOffer.amount),
-              updatedAt: new Date().toISOString()
-            }
-          : task
-      );
-
-      localStorage.setItem(
-        'kaamTasks',
-        JSON.stringify(updatedTasks)
-      );
-
-      const updatedOffers = allOffers.map(offer => {
-        if (String(offer.id) === String(offerId)) {
-          return { ...offer, status: 'Accepted' };
-        }
-
-        if (
-          String(offer.jobId) === String(selectedOffer.jobId) &&
+      // Save pending offers before the backend processes them.
+      const otherPendingOffers = offers.filter(
+        offer =>
+          String(offer.task?._id) === String(task?._id) &&
+          String(offer._id) !== String(offerId) &&
           offer.status === 'Pending'
-        ) {
-          return { ...offer, status: 'Rejected' };
-        }
-
-        return offer;
-      });
-
-      localStorage.setItem(
-        'kaamOffers',
-        JSON.stringify(updatedOffers)
       );
 
-      // Notify the worker whose offer was accepted.
-      addNotification({
-        recipientEmail: selectedOffer.workerEmail,
-        title: 'Offer Accepted!',
-        message: `Your offer for "${selectedOffer.jobTitle}" has been accepted by the client. You have been assigned this task.`,
-        type: 'offer'
+      const data = await apiRequest(`/offers/${offerId}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          status: newStatus
+        })
       });
 
-      // Notify other workers whose pending offers were rejected.
-      allOffers.forEach(offer => {
-        const isOtherPendingOffer =
-          String(offer.jobId) === String(selectedOffer.jobId) &&
-          String(offer.id) !== String(selectedOffer.id) &&
-          offer.status === 'Pending';
+      if (newStatus === 'Accepted') {
+        addNotification({
+          recipientEmail: selectedOffer.worker?.email,
+          title: 'Offer Accepted!',
+          message: `Your offer for "${taskTitle}" has been accepted by the client.`,
+          type: 'offer'
+        });
 
-        if (isOtherPendingOffer) {
+        otherPendingOffers.forEach(offer => {
           addNotification({
-            recipientEmail: offer.workerEmail,
+            recipientEmail: offer.worker?.email,
             title: 'Offer Not Selected',
-            message: `Your offer for "${offer.jobTitle}" was not selected because the client accepted another worker.`,
+            message: `Your offer for "${taskTitle}" was not selected because the client accepted another worker.`,
             type: 'offer'
           });
-        }
-      });
+        });
 
-      setMessage(
-        'Offer accepted successfully! Worker has been assigned.'
-      );
-    } else {
-      const updatedOffers = allOffers.map(offer =>
-        String(offer.id) === String(offerId)
-          ? { ...offer, status: 'Rejected' }
-          : offer
-      );
+        setMessage(
+          data.message || 'Offer accepted successfully! Worker has been assigned.'
+        );
+      } else {
+        addNotification({
+          recipientEmail: selectedOffer.worker?.email,
+          title: 'Offer Rejected',
+          message: `Unfortunately, your offer for "${taskTitle}" was rejected by the client.`,
+          type: 'offer'
+        });
 
-      localStorage.setItem(
-        'kaamOffers',
-        JSON.stringify(updatedOffers)
-      );
+        setMessage(data.message || 'Offer rejected successfully.');
+      }
 
-      // Notify the worker about the rejected offer.
-      addNotification({
-        recipientEmail: selectedOffer.workerEmail,
-        title: 'Offer Rejected',
-        message: `Unfortunately, your offer for "${selectedOffer.jobTitle}" was rejected by the client.`,
-        type: 'offer'
-      });
+      await loadOffers();
 
-      setMessage('Offer rejected successfully.');
+    } catch (err) {
+      setError(err.message || 'Unable to update offer status.');
+    } finally {
+      setProcessingId(null);
     }
-
-    loadOffers();
   }
 
   return (
@@ -201,7 +149,7 @@ function ClientOffers() {
       </div>
 
       {message && (
-        <div className="alert alert-info alert-dismissible">
+        <div className="alert alert-success alert-dismissible">
           {message}
 
           <button
@@ -212,7 +160,26 @@ function ClientOffers() {
         </div>
       )}
 
-      {offers.length === 0 ? (
+      {error && (
+        <div className="alert alert-danger alert-dismissible">
+          {error}
+
+          <button
+            type="button"
+            className="btn-close"
+            onClick={() => setError('')}
+          />
+        </div>
+      )}
+
+      {loading ? (
+        <div className="dashboard-section text-center py-5">
+          <div className="spinner-border text-success" />
+          <p className="text-muted mt-3 mb-0">
+            Loading received offers...
+          </p>
+        </div>
+      ) : offers.length === 0 ? (
         <div className="dashboard-section text-center py-5">
           <h5 className="fw-bold">No Offers Received Yet</h5>
 
@@ -223,17 +190,17 @@ function ClientOffers() {
       ) : (
         <div className="row g-4">
           {offers.map(offer => (
-            <div className="col-12 col-lg-6" key={offer.id}>
+            <div className="col-12 col-lg-6" key={offer._id}>
               <div className="dashboard-section h-100">
 
                 <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
                   <div>
                     <h5 className="fw-bold mb-1">
-                      {offer.jobTitle}
+                      {offer.task?.title || 'Task'}
                     </h5>
 
                     <p className="text-muted small mb-0">
-                      Offer from {offer.workerName}
+                      Offer from {offer.worker?.name || 'Worker'}
                     </p>
                   </div>
 
@@ -247,7 +214,8 @@ function ClientOffers() {
                 </h4>
 
                 <p className="mb-2">
-                  <strong>Worker Email:</strong> {offer.workerEmail}
+                  <strong>Worker Email:</strong>{' '}
+                  {offer.worker?.email || 'Not available'}
                 </p>
 
                 <p className="mb-3">
@@ -258,8 +226,8 @@ function ClientOffers() {
 
                 <p className="text-muted small">
                   Submitted:{' '}
-                  {offer.submittedAt
-                    ? new Date(offer.submittedAt).toLocaleDateString()
+                  {offer.createdAt
+                    ? new Date(offer.createdAt).toLocaleDateString()
                     : 'Not available'}
                 </p>
 
@@ -267,19 +235,23 @@ function ClientOffers() {
                   <div className="d-flex gap-2 mt-3">
 
                     <button
+                      type="button"
                       className="btn btn-success"
+                      disabled={processingId !== null}
                       onClick={() =>
-                        updateOfferStatus(offer.id, 'Accepted')
+                        updateOfferStatus(offer._id, 'Accepted')
                       }
                     >
                       <FaCheck className="me-2" />
-                      Accept
+                      {processingId === offer._id ? 'Processing...' : 'Accept'}
                     </button>
 
                     <button
+                      type="button"
                       className="btn btn-outline-danger"
+                      disabled={processingId !== null}
                       onClick={() =>
-                        updateOfferStatus(offer.id, 'Rejected')
+                        updateOfferStatus(offer._id, 'Rejected')
                       }
                     >
                       <FaTimes className="me-2" />

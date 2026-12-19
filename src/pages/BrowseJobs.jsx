@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -7,6 +8,7 @@ import {
 } from 'react-icons/fa';
 
 import JobCard from '../components/JobCard';
+import { apiRequest } from '../utils/api';
 
 function readStorage(key, fallback = []) {
   try {
@@ -40,6 +42,8 @@ function BrowseJobs() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [showAllJobs, setShowAllJobs] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const searchInputRef = useRef(null);
   const navigate = useNavigate();
@@ -67,13 +71,50 @@ function BrowseJobs() {
       return;
     }
 
-    const savedTasks = readStorage('kaamTasks', []);
-    setJobs(Array.isArray(savedTasks) ? savedTasks : []);
+    let isMounted = true;
+
+    async function fetchJobs() {
+      try {
+        setLoading(true);
+        setError('');
+
+        const data = await apiRequest('/tasks');
+
+        if (isMounted) {
+          setJobs(Array.isArray(data.tasks) ? data.tasks : []);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || 'Unable to load available jobs.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchJobs();
+
+    return () => {
+      isMounted = false;
+    };
   }, [navigate, currentUser?.email]);
 
   const filteredJobs = useMemo(() => {
     return jobs.filter(job => {
       if (job.status !== 'Open') return false;
+
+      const currentUserId = currentUser?._id || currentUser?.id;
+      const taskOwnerId = job.owner?._id || job.owner;
+
+      if (
+        currentUserId &&
+        taskOwnerId &&
+        String(currentUserId) === String(taskOwnerId)
+      ) {
+        return false;
+      }
 
       const title = (job.title || '').toLowerCase();
       const description = (job.description || '').toLowerCase();
@@ -101,7 +142,7 @@ function BrowseJobs() {
         matchesSkillFilter
       );
     });
-  }, [jobs, search, category, showAllJobs, workerSkills]);
+  }, [jobs, search, category, showAllJobs, workerSkills, currentUser]);
 
   function focusSearch() {
     searchInputRef.current?.focus();
@@ -210,11 +251,29 @@ function BrowseJobs() {
         </span>
       </div>
 
-      {filteredJobs.length > 0 ? (
+      {loading ? (
+        <div className="text-center py-5">
+          <div className="spinner-border text-success" role="status" />
+          <p className="text-muted mt-3">Loading available jobs...</p>
+        </div>
+      ) : error ? (
+        <div className="alert alert-danger text-center">
+          {error}
+          <div className="mt-3">
+            <button
+              type="button"
+              className="btn btn-outline-danger"
+              onClick={() => window.location.reload()}
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      ) : filteredJobs.length > 0 ? (
         <div className="row g-4">
           {filteredJobs.map(job => (
             <JobCard
-              key={job.id || job._id}
+              key={job._id || job.id}
               job={job}
               workerSkills={workerSkills}
               currentUser={currentUser}
