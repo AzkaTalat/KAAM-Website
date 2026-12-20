@@ -7,6 +7,7 @@ import {
   FaCheckCircle,
   FaClock
 } from 'react-icons/fa';
+import { apiRequest } from '../utils/api';
 
 function AdminDashboard() {
   const [stats, setStats] = useState({
@@ -18,23 +19,23 @@ function AdminDashboard() {
   });
 
   useEffect(() => {
-    const users = JSON.parse(localStorage.getItem('kaamUsers') || '[]');
-    const tasks = JSON.parse(localStorage.getItem('kaamTasks') || '[]');
-    const payments = JSON.parse(localStorage.getItem('kaamPayments') || '[]');
+    const loadStats = async () => {
+      try {
+        const data = await apiRequest('/payments/admin/stats');
 
-    setStats({
-      users: users.length,
-      tasks: tasks.length,
-      payments: payments.length,
-      verified: payments.filter(
-        payment => payment.status === 'Verified & Paid'
-      ).length,
-      pending: payments.filter(
-        payment =>
-          payment.status === 'Submitted' ||
-          payment.status === 'Worker Confirmed'
-      ).length
-    });
+        setStats({
+          users: data.totalUsers || 0,
+          tasks: data.totalTasks || 0,
+          payments: data.totalPayments || 0,
+          verified: data.verifiedPayments || 0,
+          pending: data.pendingPayments || 0
+        });
+      } catch (error) {
+        alert(error.message || 'Unable to load dashboard statistics.');
+      }
+    };
+
+    loadStats();
   }, []);
 
   const cards = [

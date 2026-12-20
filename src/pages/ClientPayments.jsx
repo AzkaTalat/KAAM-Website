@@ -1,13 +1,16 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+
 import {
   FaMoneyBillWave,
   FaUpload
 } from 'react-icons/fa';
+
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
 
-function readStorage(key, fallback = []) {
+function readStorage(key, fallback = null) {
   try {
     return JSON.parse(
       localStorage.getItem(key) || JSON.stringify(fallback)
@@ -35,6 +38,7 @@ function ClientPayments() {
   const [receipt, setReceipt] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!currentUser?.email) {
@@ -45,33 +49,43 @@ function ClientPayments() {
     loadData();
   }, [currentUser, navigate]);
 
-  function loadData() {
-    const allTasks = readStorage('kaamTasks', []);
-    const allPayments = readStorage('kaamPayments', []);
+  async function loadData() {
+    try {
+      const [taskData, paymentData] = await Promise.all([
+        apiRequest('/tasks/my-tasks'),
+        apiRequest('/payments/my-payments')
+      ]);
 
-    setTasks(
-      allTasks.filter(
-        task =>
-          task.clientEmail?.toLowerCase() ===
-            currentUser?.email?.toLowerCase() &&
-          task.status === 'Completed' &&
-          task.assignedWorkerEmail
-      )
-    );
+      const allTasks = taskData.tasks || [];
+      const allPayments = paymentData.payments || [];
 
-    setPayments(
-      allPayments.filter(
-        payment =>
-          payment.clientEmail?.toLowerCase() ===
-          currentUser?.email?.toLowerCase()
-      )
-    );
+      setTasks(
+        allTasks.filter(
+          task =>
+            task.status === 'Completed' &&
+            task.assignedWorker
+        )
+      );
+
+      setPayments(
+        allPayments.filter(
+          payment =>
+            String(payment.client?._id || payment.client) ===
+            String(currentUser?.id)
+        )
+      );
+
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Unable to load payment data.');
+    }
   }
 
   const availableTasks = tasks.filter(task => {
     const existingPayment = payments.find(
       payment =>
-        String(payment.jobId) === String(task.id) &&
+        String(payment.task?._id || payment.task) ===
+          String(task._id) &&
         payment.status !== 'Rejected'
     );
 
@@ -79,7 +93,7 @@ function ClientPayments() {
   });
 
   const selectedTask = tasks.find(
-    task => String(task.id) === String(selectedTaskId)
+    task => String(task._id) === String(selectedTaskId)
   );
 
   function handleReceiptChange(e) {
@@ -89,8 +103,14 @@ function ClientPayments() {
 
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setError('Please select an image file for the receipt.');
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp'
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError('Please select a JPG, PNG or WEBP receipt image.');
       e.target.value = '';
       return;
     }
@@ -115,8 +135,9 @@ function ClientPayments() {
     reader.readAsDataURL(file);
   }
 
-  function submitPayment(e) {
+  async function submitPayment(e) {
     e.preventDefault();
+
     setMessage('');
     setError('');
 
@@ -135,75 +156,50 @@ function ClientPayments() {
       return;
     }
 
-    const allPayments = readStorage('kaamPayments', []);
-
-    const duplicate = allPayments.find(
-      payment =>
-        String(payment.jobId) === String(selectedTask.id) &&
-        payment.status !== 'Rejected'
-    );
-
-    if (duplicate) {
-      setError('A payment has already been submitted for this task.');
-      loadData();
-      return;
-    }
-
-    const payment = {
-      id: Date.now(),
-      jobId: selectedTask.id,
-      jobTitle: selectedTask.title || 'KAAM Task',
-      clientEmail: currentUser.email,
-      clientName: currentUser.name || 'Client',
-      workerEmail: selectedTask.assignedWorkerEmail,
-      workerName: selectedTask.assignedWorkerName || 'Worker',
-      amount: Number(
-        selectedTask.agreedAmount || selectedTask.budget || 0
-      ),
-      method,
-      transactionId: transactionId.trim(),
-      paymentDate,
-      receipt,
-      status: 'Submitted',
-      workerConfirmed: false,
-      adminVerified: false,
-      submittedAt: new Date().toISOString()
-    };
-
-    if (payment.amount <= 0) {
-      setError('The agreed task amount is invalid.');
-      return;
-    }
-
-    const updatedPayments = [...allPayments, payment];
+    setLoading(true);
 
     try {
-      localStorage.setItem(
-        'kaamPayments',
-        JSON.stringify(updatedPayments)
+      const result = await apiRequest('/payments', {
+        method: 'POST',
+        body: JSON.stringify({
+          taskId: selectedTask._id,
+          method,
+          transactionId: transactionId.trim(),
+          paymentDate,
+          receipt
+        })
+      });
+
+      const payment = result.payment;
+      const worker = payment.worker;
+
+      // Notify the assigned worker
+      if (worker?.email) {
+        addNotification({
+          recipientEmail: worker.email,
+          title: 'Payment Submitted',
+          message: `${currentUser.name} submitted PKR ${Number(payment.amount).toLocaleString()} for "${payment.task?.title || selectedTask.title}". Please review and confirm receipt.`,
+          type: 'payment'
+        });
+      }
+
+      setSelectedTaskId('');
+      setTransactionId('');
+      setMethod('JazzCash');
+      setReceipt('');
+      setPaymentDate(new Date().toISOString().slice(0, 10));
+
+      setMessage(
+        'Payment submitted successfully. Waiting for worker confirmation.'
       );
-    } catch {
-      setError(
-        'Unable to save payment. Please use a smaller receipt image.'
-      );
-      return;
+
+      await loadData();
+
+    } catch (err) {
+      setError(err.message || 'Payment submission failed.');
+    } finally {
+      setLoading(false);
     }
-
-    // Notify the assigned worker about the submitted payment.
-    addNotification({
-      recipientEmail: payment.workerEmail,
-      title: 'Payment Submitted',
-      message: `${payment.clientName} submitted PKR ${payment.amount.toLocaleString()} for "${payment.jobTitle}". Please review and confirm receipt.`,
-      type: 'payment'
-    });
-
-    setSelectedTaskId('');
-    setTransactionId('');
-    setMethod('JazzCash');
-    setReceipt('');
-    setPaymentDate(new Date().toISOString().slice(0, 10));
-    setMessage('Payment submitted successfully. Waiting for worker confirmation.');
-    loadData();
   }
 
   return (
@@ -224,7 +220,10 @@ function ClientPayments() {
 
       <div className="card border-0 shadow-sm p-4 mt-4">
         <h5 className="fw-bold mb-3">
-          <FaMoneyBillWave className="me-2" style={{ color: '#0F9D6A' }} />
+          <FaMoneyBillWave
+            className="me-2"
+            style={{ color: '#0F9D6A' }}
+          />
           Submit a Payment
         </h5>
 
@@ -249,7 +248,7 @@ function ClientPayments() {
                 <option value="">Choose a task</option>
 
                 {availableTasks.map(task => (
-                  <option key={task.id} value={String(task.id)}>
+                  <option key={task._id} value={String(task._id)}>
                     {task.title} — PKR {Number(
                       task.agreedAmount || task.budget || 0
                     ).toLocaleString()}
@@ -261,8 +260,9 @@ function ClientPayments() {
             {selectedTask && (
               <div className="alert alert-light border">
                 <strong>Worker:</strong>{' '}
-                {selectedTask.assignedWorkerName || 'Assigned Worker'}
+                {selectedTask.assignedWorker?.name || 'Assigned Worker'}
                 <br />
+
                 <strong>Payment Amount:</strong> PKR{' '}
                 {Number(
                   selectedTask.agreedAmount || selectedTask.budget || 0
@@ -325,7 +325,7 @@ function ClientPayments() {
                 <input
                   type="file"
                   className="form-control"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={handleReceiptChange}
                 />
 
@@ -338,6 +338,7 @@ function ClientPayments() {
             {receipt && (
               <div className="mt-3">
                 <p className="fw-semibold mb-2">Receipt Preview</p>
+
                 <img
                   src={receipt}
                   alt="Payment receipt preview"
@@ -354,9 +355,10 @@ function ClientPayments() {
             <button
               type="submit"
               className="btn btn-success mt-4"
+              disabled={loading}
             >
               <FaUpload className="me-2" />
-              Submit Payment
+              {loading ? 'Submitting...' : 'Submit Payment'}
             </button>
           </form>
         )}
@@ -385,8 +387,8 @@ function ClientPayments() {
 
             <tbody>
               {payments.map(payment => (
-                <tr key={payment.id}>
-                  <td>{payment.jobTitle}</td>
+                <tr key={payment._id}>
+                  <td>{payment.task?.title || 'KAAM Task'}</td>
                   <td>PKR {Number(payment.amount).toLocaleString()}</td>
                   <td>{payment.method}</td>
                   <td>{payment.transactionId}</td>

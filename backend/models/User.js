@@ -44,21 +44,24 @@ const userSchema = new mongoose.Schema(
     location: {
       type: String,
       default: ''
+    },
+
+    isAdmin: {
+      type: Boolean,
+      default: false
     }
   },
-  {
-    timestamps: true
-  }
+  { timestamps: true }
 );
 
-// Password ko database mein save karne se pehle hash karega
+// Password Hashing
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
 
   this.password = await bcrypt.hash(this.password, 10);
 });
 
-// Login ke waqt password verify karega
+// Compare Password
 userSchema.methods.comparePassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };

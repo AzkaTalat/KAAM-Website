@@ -2,16 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaMoneyBillWave, FaCheckCircle } from 'react-icons/fa';
-
-function readStorage(key, fallback = []) {
-  try {
-    return JSON.parse(
-      localStorage.getItem(key) || JSON.stringify(fallback)
-    );
-  } catch {
-    return fallback;
-  }
-}
+import { apiRequest } from '../utils/api';
 
 function WorkerEarnings() {
   const navigate = useNavigate();
@@ -19,30 +10,39 @@ function WorkerEarnings() {
   const [verifiedPayments, setVerifiedPayments] = useState([]);
 
   useEffect(() => {
-    const currentUser = readStorage('kaamCurrentUser', null);
+    const loadEarnings = async () => {
+      const currentUser = JSON.parse(
+        localStorage.getItem('kaamCurrentUser') || 'null'
+      );
 
-    if (!currentUser?.email) {
-      navigate('/login');
-      return;
-    }
+      if (!currentUser?.id) {
+        navigate('/login');
+        return;
+      }
 
-    const allPayments = readStorage('kaamPayments', []);
+      try {
+        const data = await apiRequest('/payments/my-payments');
 
-    const myVerifiedPayments = allPayments.filter(
-      payment =>
-        payment.workerEmail?.toLowerCase() ===
-          currentUser.email.toLowerCase() &&
-        payment.status === 'Verified & Paid' &&
-        payment.workerConfirmed === true &&
-        payment.adminVerified === true
-    );
+        const myVerifiedPayments = (data.payments || []).filter(
+          payment =>
+            String(payment.worker?._id || payment.worker) ===
+              String(currentUser.id) &&
+            payment.status === 'Verified & Paid' &&
+            payment.workerConfirmed === true &&
+            payment.adminVerified === true
+        );
 
-    setVerifiedPayments(myVerifiedPayments);
+        setVerifiedPayments(myVerifiedPayments);
+      } catch (error) {
+        alert(error.message || 'Unable to load your earnings.');
+      }
+    };
+
+    loadEarnings();
   }, [navigate]);
 
   const totalEarnings = verifiedPayments.reduce(
-    (total, payment) =>
-      total + Number(payment.amount || 0),
+    (total, payment) => total + Number(payment.amount || 0),
     0
   );
 
@@ -110,11 +110,11 @@ function WorkerEarnings() {
             </thead>
 
             <tbody>
-              {verifiedPayments.map((payment, index) => (
-                <tr key={payment.id || index}>
-                  <td>{payment.jobTitle || 'Job'}</td>
+              {verifiedPayments.map(payment => (
+                <tr key={payment._id}>
+                  <td>{payment.task?.title || 'Job'}</td>
 
-                  <td>{payment.clientName || 'Client'}</td>
+                  <td>{payment.client?.name || 'Client'}</td>
 
                   <td>
                     PKR {Number(payment.amount || 0).toLocaleString()}

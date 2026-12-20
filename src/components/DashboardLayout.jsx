@@ -30,7 +30,9 @@ import NotificationBell from './NotificationBell';
 
 function readCurrentUser() {
   try {
-    return JSON.parse(localStorage.getItem('kaamCurrentUser') || 'null');
+    return JSON.parse(
+      localStorage.getItem('kaamCurrentUser') || 'null'
+    );
   } catch {
     return null;
   }
@@ -86,7 +88,8 @@ function DashboardLayout() {
           name: backendUser.name,
           email: backendUser.email,
           modes: backendUser.modes || ['client', 'worker'],
-          activeMode: backendUser.activeMode || 'client'
+          activeMode: backendUser.activeMode || 'client',
+          isAdmin: backendUser.isAdmin === true
         };
 
         localStorage.setItem(
@@ -123,9 +126,7 @@ function DashboardLayout() {
     verifyToken();
   }, [navigate]);
 
-  const isAdmin =
-    currentUser?.role === 'admin' ||
-    currentUser?.activeMode === 'admin';
+  const isAdmin = currentUser?.isAdmin === true;
 
   const isWorker =
     !isAdmin && currentUser?.activeMode === 'worker';

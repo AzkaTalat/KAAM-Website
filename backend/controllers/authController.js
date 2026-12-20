@@ -20,7 +20,8 @@ const getUserData = (user) => ({
   name: user.name,
   email: user.email,
   modes: user.modes,
-  activeMode: user.activeMode
+  activeMode: user.activeMode,
+  isAdmin: user.isAdmin
 });
 
 // Signup Controller
@@ -57,7 +58,8 @@ const signup = async (req, res) => {
       email: normalizedEmail,
       password,
       modes: ['client', 'worker'],
-      activeMode: 'client'
+      activeMode: 'client',
+      isAdmin: false
     });
 
     const token = generateToken(user);

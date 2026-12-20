@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+
 import {
   FaCheckCircle,
   FaTimesCircle,
@@ -8,43 +9,39 @@ import {
   FaClock
 } from 'react-icons/fa';
 
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
+
+function readStorage(key, fallback = []) {
+  try {
+    return JSON.parse(
+      localStorage.getItem(key) || JSON.stringify(fallback)
+    );
+  } catch {
+    return fallback;
+  }
+}
 
 function AdminPayments() {
   const [payments, setPayments] = useState([]);
+  const [error, setError] = useState('');
+  const [loadingId, setLoadingId] = useState('');
 
   useEffect(() => {
     loadPayments();
   }, []);
 
-  function loadPayments() {
-    const savedPayments = JSON.parse(
-      localStorage.getItem('kaamPayments') || '[]'
-    );
-
-    setPayments(savedPayments);
+  async function loadPayments() {
+    try {
+      const data = await apiRequest('/payments/admin/all');
+      setPayments(data.payments || []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Unable to load payments.');
+    }
   }
 
-  function updatePayment(paymentId, updates) {
-    const savedPayments = JSON.parse(
-      localStorage.getItem('kaamPayments') || '[]'
-    );
-
-    const updatedPayments = savedPayments.map(payment =>
-      payment.id === paymentId
-        ? { ...payment, ...updates }
-        : payment
-    );
-
-    localStorage.setItem(
-      'kaamPayments',
-      JSON.stringify(updatedPayments)
-    );
-
-    setPayments(updatedPayments);
-  }
-
-  function verifyPayment(payment) {
+  async function verifyPayment(payment) {
     if (
       payment.status !== 'Worker Confirmed' ||
       payment.workerConfirmed !== true
@@ -53,39 +50,53 @@ function AdminPayments() {
       return;
     }
 
+    const taskTitle = payment.task?.title || 'KAAM Task';
+
     const confirmed = window.confirm(
-      `Verify payment of Rs. ${Number(payment.amount).toLocaleString()} for ${payment.jobTitle}?`
+      `Verify payment of Rs. ${Number(payment.amount).toLocaleString()} for ${taskTitle}?`
     );
 
     if (!confirmed) return;
 
-    updatePayment(payment.id, {
-      status: 'Verified & Paid',
-      adminVerified: true,
-      adminVerifiedAt: new Date().toISOString(),
-      adminEmail: 'admin@kaam.com'
-    });
+    setLoadingId(payment._id);
+    setError('');
 
-    // Notify client
-    addNotification({
-      recipientEmail: payment.clientEmail,
-      title: 'Payment Verified',
-      message: `Your payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" has been successfully verified by KAAM Admin.`,
-      type: 'payment'
-    });
+    try {
+      await apiRequest(`/payments/${payment._id}/verify`, {
+        method: 'PATCH'
+      });
 
-    // Notify worker
-    addNotification({
-      recipientEmail: payment.workerEmail,
-      title: 'Payment Verified',
-      message: `The payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" has been verified by KAAM Admin. Your earnings have been updated.`,
-      type: 'payment'
-    });
+      // Notify client
+      if (payment.client?.email) {
+        addNotification({
+          recipientEmail: payment.client.email,
+          title: 'Payment Verified',
+          message: `Your payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${taskTitle}" has been successfully verified by KAAM Admin.`,
+          type: 'payment'
+        });
+      }
 
-    alert('Payment successfully verified!');
+      // Notify worker
+      if (payment.worker?.email) {
+        addNotification({
+          recipientEmail: payment.worker.email,
+          title: 'Payment Verified',
+          message: `The payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${taskTitle}" has been verified by KAAM Admin. Your earnings have been updated.`,
+          type: 'payment'
+        });
+      }
+
+      alert('Payment successfully verified!');
+      await loadPayments();
+
+    } catch (err) {
+      setError(err.message || 'Payment verification failed.');
+    } finally {
+      setLoadingId('');
+    }
   }
 
-  function rejectPayment(payment) {
+  async function rejectPayment(payment) {
     if (payment.status !== 'Worker Confirmed') {
       alert('Only worker-confirmed payments can be rejected here.');
       return;
@@ -103,32 +114,47 @@ function AdminPayments() {
     }
 
     const rejectionReason = reason.trim();
+    const taskTitle = payment.task?.title || 'KAAM Task';
 
-    updatePayment(payment.id, {
-      status: 'Rejected',
-      adminVerified: false,
-      adminNote: rejectionReason,
-      rejectedAt: new Date().toISOString(),
-      adminEmail: 'admin@kaam.com'
-    });
+    setLoadingId(payment._id);
+    setError('');
 
-    // Notify client
-    addNotification({
-      recipientEmail: payment.clientEmail,
-      title: 'Payment Rejected',
-      message: `Your payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" was rejected by KAAM Admin. Reason: ${rejectionReason}`,
-      type: 'payment'
-    });
+    try {
+      await apiRequest(`/payments/${payment._id}/reject`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          reason: rejectionReason
+        })
+      });
 
-    // Notify worker
-    addNotification({
-      recipientEmail: payment.workerEmail,
-      title: 'Payment Rejected',
-      message: `The payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${payment.jobTitle}" was rejected by KAAM Admin. Reason: ${rejectionReason}`,
-      type: 'payment'
-    });
+      // Notify client
+      if (payment.client?.email) {
+        addNotification({
+          recipientEmail: payment.client.email,
+          title: 'Payment Rejected',
+          message: `Your payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${taskTitle}" was rejected by KAAM Admin. Reason: ${rejectionReason}`,
+          type: 'payment'
+        });
+      }
 
-    alert('Payment has been rejected.');
+      // Notify worker
+      if (payment.worker?.email) {
+        addNotification({
+          recipientEmail: payment.worker.email,
+          title: 'Payment Rejected',
+          message: `The payment of PKR ${Number(payment.amount || 0).toLocaleString()} for "${taskTitle}" was rejected by KAAM Admin. Reason: ${rejectionReason}`,
+          type: 'payment'
+        });
+      }
+
+      alert('Payment has been rejected.');
+      await loadPayments();
+
+    } catch (err) {
+      setError(err.message || 'Payment rejection failed.');
+    } finally {
+      setLoadingId('');
+    }
   }
 
   function getStatusStyle(status) {
@@ -190,6 +216,10 @@ function AdminPayments() {
         </p>
       </div>
 
+      {error && (
+        <div className="alert alert-danger">{error}</div>
+      )}
+
       <div style={cardStyle}>
         <h5 style={{ fontWeight: '700', marginBottom: '15px' }}>
           Payment Overview
@@ -236,7 +266,11 @@ function AdminPayments() {
       </h4>
 
       {payments.length === 0 ? (
-        <div style={{ ...cardStyle, textAlign: 'center', padding: '45px 20px' }}>
+        <div style={{
+          ...cardStyle,
+          textAlign: 'center',
+          padding: '45px 20px'
+        }}>
           <FaMoneyBillWave
             size={35}
             color="#0F9D6A"
@@ -251,7 +285,7 @@ function AdminPayments() {
         </div>
       ) : (
         [...payments].reverse().map(payment => (
-          <div key={payment.id} style={cardStyle}>
+          <div key={payment._id} style={cardStyle}>
             <div
               style={{
                 display: 'flex',
@@ -264,11 +298,11 @@ function AdminPayments() {
             >
               <div>
                 <h5 style={{ fontWeight: '700', marginBottom: '5px' }}>
-                  {payment.jobTitle || 'KAAM Task'}
+                  {payment.task?.title || 'KAAM Task'}
                 </h5>
 
                 <small style={{ color: '#64748B' }}>
-                  Payment ID: {payment.id}
+                  Payment ID: {payment._id}
                 </small>
               </div>
 
@@ -303,17 +337,17 @@ function AdminPayments() {
               <div>
                 <small style={{ color: '#64748B' }}>Client</small>
                 <p style={{ margin: '5px 0 0' }}>
-                  {payment.clientName || 'Client'}
+                  {payment.client?.name || 'Client'}
                 </p>
-                <small>{payment.clientEmail}</small>
+                <small>{payment.client?.email}</small>
               </div>
 
               <div>
                 <small style={{ color: '#64748B' }}>Worker</small>
                 <p style={{ margin: '5px 0 0' }}>
-                  {payment.workerName || 'Worker'}
+                  {payment.worker?.name || 'Worker'}
                 </p>
-                <small>{payment.workerEmail}</small>
+                <small>{payment.worker?.email}</small>
               </div>
 
               <div>
@@ -333,7 +367,9 @@ function AdminPayments() {
               <div>
                 <small style={{ color: '#64748B' }}>Payment Date</small>
                 <p style={{ margin: '5px 0 0' }}>
-                  {payment.paymentDate}
+                  {payment.paymentDate
+                    ? new Date(payment.paymentDate).toLocaleDateString()
+                    : 'Not provided'}
                 </p>
               </div>
             </div>
@@ -397,19 +433,24 @@ function AdminPayments() {
                   style={{
                     ...buttonStyle,
                     background: '#0F9D6A',
-                    color: '#FFFFFF'
+                    color: '#FFFFFF',
+                    opacity: loadingId === payment._id ? 0.6 : 1
                   }}
+                  disabled={loadingId === payment._id}
                   onClick={() => verifyPayment(payment)}
                 >
-                  <FaCheckCircle /> Verify Payment
+                  <FaCheckCircle />
+                  {loadingId === payment._id ? 'Processing...' : 'Verify Payment'}
                 </button>
 
                 <button
                   style={{
                     ...buttonStyle,
                     background: '#FEE2E2',
-                    color: '#B91C1C'
+                    color: '#B91C1C',
+                    opacity: loadingId === payment._id ? 0.6 : 1
                   }}
+                  disabled={loadingId === payment._id}
                   onClick={() => rejectPayment(payment)}
                 >
                   <FaTimesCircle /> Reject Payment

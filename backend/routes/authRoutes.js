@@ -23,7 +23,8 @@ router.get('/me', protect, (req, res) => {
       name: req.user.name,
       email: req.user.email,
       modes: req.user.modes,
-      activeMode: req.user.activeMode
+      activeMode: req.user.activeMode,
+      isAdmin: req.user.isAdmin === true
     }
   });
 });
@@ -47,6 +48,12 @@ router.put('/switch-mode', protect, async (req, res) => {
 
     const user = await User.findById(req.user._id);
 
+    if (!user) {
+      return res.status(404).json({
+        message: 'User not found'
+      });
+    }
+
     user.activeMode = activeMode;
     await user.save();
 
@@ -57,7 +64,8 @@ router.put('/switch-mode', protect, async (req, res) => {
         name: user.name,
         email: user.email,
         modes: user.modes,
-        activeMode: user.activeMode
+        activeMode: user.activeMode,
+        isAdmin: user.isAdmin === true
       }
     });
 

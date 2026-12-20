@@ -5,7 +5,6 @@ import {
   FaBriefcase,
   FaEnvelope,
   FaLock,
-  FaUserShield,
   FaEye,
   FaEyeSlash
 } from 'react-icons/fa';
@@ -49,10 +48,7 @@ function Login() {
         throw new Error('Invalid login response from server.');
       }
 
-      // Get available modes
       const modes = loggedInUser.modes || ['client', 'worker'];
-
-      // Get active mode
       const activeMode = loggedInUser.activeMode || 'client';
 
       const currentUser = {
@@ -60,22 +56,22 @@ function Login() {
         name: loggedInUser.name,
         email: loggedInUser.email,
         modes,
-        activeMode
+        activeMode,
+        isAdmin: loggedInUser.isAdmin === true
       };
 
-      // Save JWT token
       localStorage.setItem('kaamToken', data.token);
 
-      // Save user information
       localStorage.setItem(
         'kaamCurrentUser',
         JSON.stringify(currentUser)
       );
 
-      // Save active mode
       localStorage.setItem('activeMode', activeMode);
 
-      if (activeMode === 'worker') {
+      if (currentUser.isAdmin) {
+        navigate('/admin-dashboard');
+      } else if (activeMode === 'worker') {
         navigate('/worker-dashboard');
       } else {
         navigate('/client-dashboard');
@@ -106,10 +102,7 @@ function Login() {
             Login to continue to your KAAM account.
           </p>
 
-          <form
-            onSubmit={handleLogin}
-            autoComplete="off"
-          >
+          <form onSubmit={handleLogin} autoComplete="off">
             <label>Email Address</label>
 
             <div className="auth-input">
@@ -166,24 +159,6 @@ function Login() {
               {loading ? 'Logging in...' : 'Login'}
             </button>
           </form>
-
-          <div
-            className="mt-4 p-3 rounded text-center"
-            style={{ backgroundColor: '#E8F5EE' }}
-          >
-            <FaUserShield
-              size={22}
-              style={{ color: '#0F9D6A' }}
-            />
-
-            <h6 className="fw-bold mt-2">
-              Admin Login
-            </h6>
-
-            <p className="small mb-0">
-              Admin accounts must be registered and authorized by the backend.
-            </p>
-          </div>
 
           <p className="auth-bottom">
             Don't have an account?{' '}

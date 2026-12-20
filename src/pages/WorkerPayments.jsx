@@ -1,15 +1,17 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+
 import {
   FaMoneyBillWave,
   FaCheckCircle,
   FaClock
 } from 'react-icons/fa';
 
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
 
-function readStorage(key, fallback = []) {
+function readStorage(key, fallback = null) {
   try {
     return JSON.parse(
       localStorage.getItem(key) || JSON.stringify(fallback)
@@ -25,99 +27,105 @@ function WorkerPayments() {
   const [payments, setPayments] = useState([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [confirmingId, setConfirmingId] = useState('');
 
-  function loadPayments() {
-    const currentUser = readStorage('kaamCurrentUser', null);
+  const currentUser = readStorage('kaamCurrentUser', null);
 
+  async function loadPayments() {
     if (!currentUser?.email) {
       navigate('/login');
       return;
     }
 
-    const allPayments = readStorage('kaamPayments', []);
+    try {
+      const data = await apiRequest('/payments/my-payments');
 
-    const myPayments = allPayments.filter(
-      payment =>
-        payment.workerEmail?.toLowerCase() ===
-        currentUser.email.toLowerCase()
-    );
+      const myPayments = (data.payments || []).filter(
+        payment =>
+          String(payment.worker?._id || payment.worker) ===
+          String(currentUser.id)
+      );
 
-    setPayments(myPayments);
+      setPayments(myPayments);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Unable to load payments.');
+    }
   }
 
   useEffect(() => {
     loadPayments();
   }, []);
 
-  function confirmReceived(paymentId) {
+  async function confirmReceived(paymentId) {
     const confirmed = window.confirm(
       'Confirm that you have actually received this payment?'
     );
 
     if (!confirmed) return;
 
-    const currentUser = readStorage('kaamCurrentUser', null);
-    const allPayments = readStorage('kaamPayments', []);
-
-    const selectedPayment = allPayments.find(
-      payment => String(payment.id) === String(paymentId)
-    );
-
-    if (!selectedPayment) {
-      setError('Payment record not found.');
-      return;
-    }
-
-    if (
-      selectedPayment.workerEmail?.toLowerCase() !==
-      currentUser?.email?.toLowerCase()
-    ) {
-      setError('You are not authorized to confirm this payment.');
-      return;
-    }
-
-    if (selectedPayment.status !== 'Submitted') {
-      setError('This payment is not waiting for worker confirmation.');
-      return;
-    }
-
-    const updatedPayments = allPayments.map(payment =>
-      String(payment.id) === String(paymentId)
-        ? {
-            ...payment,
-            workerConfirmed: true,
-            workerConfirmedAt: new Date().toISOString(),
-            status: 'Worker Confirmed'
-          }
-        : payment
-    );
-
-    localStorage.setItem(
-      'kaamPayments',
-      JSON.stringify(updatedPayments)
-    );
-
-    // Notify client
-    addNotification({
-      recipientEmail: selectedPayment.clientEmail,
-      title: 'Worker Confirmed Payment',
-      message: `${currentUser.name || 'Your worker'} confirmed receiving PKR ${Number(selectedPayment.amount || 0).toLocaleString()} for "${selectedPayment.jobTitle}". Payment is waiting for Admin verification.`,
-      type: 'payment'
-    });
-
-    // Notify admin
-    addNotification({
-      recipientEmail: 'admin@kaam.com',
-      title: 'Payment Awaiting Verification',
-      message: `${currentUser.name || 'A worker'} confirmed receiving PKR ${Number(selectedPayment.amount || 0).toLocaleString()} from ${selectedPayment.clientName || 'a client'} for "${selectedPayment.jobTitle}". Please review this payment.`,
-      type: 'payment'
-    });
-
-    setMessage(
-      'Payment receipt confirmed. Client and Admin have been notified.'
-    );
+    setConfirmingId(paymentId);
     setError('');
-    loadPayments();
+    setMessage('');
+
+    try {
+      const selectedPayment = payments.find(
+        payment => String(payment._id) === String(paymentId)
+      );
+
+      if (!selectedPayment) {
+        setError('Payment record not found.');
+        return;
+      }
+
+      if (selectedPayment.status !== 'Submitted') {
+        setError('This payment is not waiting for worker confirmation.');
+        return;
+      }
+
+      await apiRequest(`/payments/${paymentId}/confirm`, {
+        method: 'PATCH'
+      });
+
+      const client = selectedPayment.client;
+      const taskTitle = selectedPayment.task?.title || 'KAAM Task';
+      const amount = Number(selectedPayment.amount || 0);
+
+      // Notify client
+      if (client?.email) {
+        addNotification({
+          recipientEmail: client.email,
+          title: 'Worker Confirmed Payment',
+          message: `${currentUser.name || 'Your worker'} confirmed receiving PKR ${amount.toLocaleString()} for "${taskTitle}". Payment is waiting for Admin verification.`,
+          type: 'payment'
+        });
+      }
+
+      // Notify admin if admin account exists in local storage
+      const users = readStorage('kaamUsers', []);
+      const adminUser = users.find(user => user.isAdmin === true);
+
+      if (adminUser?.email) {
+        addNotification({
+          recipientEmail: adminUser.email,
+          title: 'Payment Awaiting Verification',
+          message: `${currentUser.name || 'A worker'} confirmed receiving PKR ${amount.toLocaleString()} from ${client?.name || 'a client'} for "${taskTitle}". Please review this payment.`,
+          type: 'payment'
+        });
+      }
+
+      setMessage(
+        'Payment receipt confirmed. Client and Admin have been notified.'
+      );
+
+      await loadPayments();
+
+    } catch (err) {
+      setError(err.message || 'Payment confirmation failed.');
+    } finally {
+      setConfirmingId('');
+    }
   }
 
   function getStatusStyle(status) {
@@ -181,11 +189,11 @@ function WorkerPayments() {
       ) : (
         <div className="row g-4 mt-2">
           {payments.map(payment => (
-            <div className="col-12 col-lg-6" key={payment.id}>
+            <div className="col-12 col-lg-6" key={payment._id}>
               <div className="card border-0 shadow-sm p-4 h-100">
                 <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
                   <h5 className="fw-bold mb-0">
-                    {payment.jobTitle || 'KAAM Task'}
+                    {payment.task?.title || 'KAAM Task'}
                   </h5>
 
                   <span
@@ -202,7 +210,7 @@ function WorkerPayments() {
 
                 <p className="mb-2">
                   <strong>Client:</strong>{' '}
-                  {payment.clientName || 'Client'}
+                  {payment.client?.name || 'Client'}
                 </p>
 
                 <p className="mb-2">
@@ -221,7 +229,9 @@ function WorkerPayments() {
 
                 <p className="mb-3">
                   <strong>Payment Date:</strong>{' '}
-                  {payment.paymentDate || 'Not provided'}
+                  {payment.paymentDate
+                    ? new Date(payment.paymentDate).toLocaleDateString()
+                    : 'Not provided'}
                 </p>
 
                 {payment.receipt && (
@@ -252,10 +262,13 @@ function WorkerPayments() {
                 {payment.status === 'Submitted' && (
                   <button
                     className="btn btn-success mt-auto"
-                    onClick={() => confirmReceived(payment.id)}
+                    onClick={() => confirmReceived(payment._id)}
+                    disabled={confirmingId === payment._id}
                   >
                     <FaCheckCircle className="me-2" />
-                    Confirm Received
+                    {confirmingId === payment._id
+                      ? 'Confirming...'
+                      : 'Confirm Received'}
                   </button>
                 )}
 
@@ -276,6 +289,7 @@ function WorkerPayments() {
                 {payment.status === 'Rejected' && (
                   <div className="alert alert-danger mt-auto mb-0">
                     Payment was rejected by KAAM Admin.
+
                     {payment.adminNote && (
                       <div className="mt-1">
                         <strong>Reason:</strong> {payment.adminNote}

@@ -68,4 +68,15 @@ const authorize = (...modes) => {
   };
 };
 
-module.exports = { protect, authorize };
+// Check Admin Access
+const adminOnly = (req, res, next) => {
+  if (!req.user || req.user.isAdmin !== true) {
+    return res.status(403).json({
+      message: 'Access denied. Admin permission required.'
+    });
+  }
+
+  next();
+};
+
+module.exports = { protect, authorize, adminOnly };
