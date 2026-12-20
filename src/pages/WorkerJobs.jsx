@@ -6,101 +6,85 @@ import {
   FaCheckCircle
 } from 'react-icons/fa';
 
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
-
-function readStorage(key, fallback = []) {
-  try {
-    return JSON.parse(
-      localStorage.getItem(key) || JSON.stringify(fallback)
-    );
-  } catch {
-    return fallback;
-  }
-}
 
 function WorkerJobs() {
   const navigate = useNavigate();
 
   const [jobs, setJobs] = useState([]);
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [completing, setCompleting] = useState('');
 
-  function loadJobs() {
-    const currentUser = readStorage('kaamCurrentUser', null);
+  const currentUser = JSON.parse(
+    localStorage.getItem('kaamCurrentUser') || 'null'
+  );
 
-    if (!currentUser?.email) {
-      navigate('/login');
-      return;
+  async function loadJobs() {
+    try {
+      if (!currentUser?.email) {
+        navigate('/login');
+        return;
+      }
+
+      const data = await apiRequest('/tasks/my-jobs');
+
+      setJobs(data.jobs || []);
+    } catch (error) {
+      setMessage(error.message || 'Failed to load your jobs.');
+    } finally {
+      setLoading(false);
     }
-
-    const allTasks = readStorage('kaamTasks', []);
-
-    const myJobs = allTasks.filter(
-      task =>
-        task.assignedWorkerEmail?.toLowerCase() ===
-          currentUser.email.toLowerCase() &&
-        ['In Progress', 'Completed'].includes(task.status)
-    );
-
-    setJobs(myJobs);
   }
 
   useEffect(() => {
     loadJobs();
   }, []);
 
-  function completeJob(jobId) {
+  async function completeJob(jobId) {
     const confirmed = window.confirm(
       'Are you sure you have completed this job?'
     );
 
     if (!confirmed) return;
 
-    const allTasks = readStorage('kaamTasks', []);
+    try {
+      setCompleting(jobId);
+      setMessage('');
 
-    const selectedJob = allTasks.find(
-      task => String(task.id) === String(jobId)
-    );
+      const selectedJob = jobs.find(
+        job => job._id === jobId
+      );
 
-    if (!selectedJob || selectedJob.status !== 'In Progress') {
-      setMessage('This job cannot be completed.');
-      return;
+      if (!selectedJob || selectedJob.status !== 'In Progress') {
+        setMessage('This job cannot be completed.');
+        return;
+      }
+
+      await apiRequest(`/tasks/${jobId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'Completed'
+        })
+      });
+
+      // Notify the client using existing notification system
+      addNotification({
+        recipientEmail: selectedJob.owner?.email,
+        title: 'Task Completed',
+        message: `${currentUser.name || 'Worker'} has completed your task "${selectedJob.title}". Please review it.`,
+        type: 'task'
+      });
+
+      setMessage('Job marked as completed successfully!');
+
+      await loadJobs();
+    } catch (error) {
+      setMessage(error.message || 'Failed to complete this job.');
+    } finally {
+      setCompleting('');
     }
-
-    const currentUser = readStorage('kaamCurrentUser', null);
-
-    if (
-      selectedJob.assignedWorkerEmail?.toLowerCase() !==
-      currentUser?.email?.toLowerCase()
-    ) {
-      setMessage('You are not assigned to this job.');
-      return;
-    }
-
-    const updatedTasks = allTasks.map(task =>
-      String(task.id) === String(jobId)
-        ? {
-            ...task,
-            status: 'Completed',
-            completedAt: new Date().toISOString()
-          }
-        : task
-    );
-
-    localStorage.setItem(
-      'kaamTasks',
-      JSON.stringify(updatedTasks)
-    );
-
-    // Notify the client that their task is completed
-    addNotification({
-      recipientEmail: selectedJob.clientEmail,
-      title: 'Task Completed',
-      message: `${currentUser.name || 'Worker'} has completed your task "${selectedJob.title}". Please review it.`,
-      type: 'task'
-    });
-
-    setMessage('Job marked as completed successfully!');
-    loadJobs();
   }
 
   return (
@@ -118,7 +102,11 @@ function WorkerJobs() {
         </div>
       )}
 
-      {jobs.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-5">
+          Loading your jobs...
+        </div>
+      ) : jobs.length === 0 ? (
         <div className="card border-0 shadow-sm p-5 text-center mt-4">
 
           <FaBriefcase
@@ -145,7 +133,7 @@ function WorkerJobs() {
         <div className="row g-4 mt-2">
 
           {jobs.map(job => (
-            <div className="col-md-6" key={job.id}>
+            <div className="col-md-6" key={job._id}>
 
               <div className="card border-0 shadow-sm p-4 h-100">
 
@@ -169,7 +157,7 @@ function WorkerJobs() {
 
                 <p>
                   <strong>Client:</strong>{' '}
-                  {job.clientName || 'Client'}
+                  {job.owner?.name || 'Client'}
                 </p>
 
                 <p>
@@ -179,16 +167,21 @@ function WorkerJobs() {
 
                 <p>
                   <strong>Deadline:</strong>{' '}
-                  {job.deadline || 'Not specified'}
+                  {job.deadline
+                    ? new Date(job.deadline).toLocaleDateString()
+                    : 'Not specified'}
                 </p>
 
                 {job.status === 'In Progress' && (
                   <button
                     className="btn btn-success mt-2"
-                    onClick={() => completeJob(job.id)}
+                    onClick={() => completeJob(job._id)}
+                    disabled={completing === job._id}
                   >
                     <FaCheckCircle className="me-2" />
-                    Mark as Completed
+                    {completing === job._id
+                      ? 'Updating...'
+                      : 'Mark as Completed'}
                   </button>
                 )}
 

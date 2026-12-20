@@ -11,32 +11,27 @@ import {
   FaStar
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
-import ReviewForm from '../components/ReviewForm';
 
-function readStorage(key) {
-  try {
-    const data = JSON.parse(localStorage.getItem(key) || '[]');
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
+import ReviewForm from '../components/ReviewForm';
+import { apiRequest } from '../utils/api';
 
 function ClientTasks() {
   const navigate = useNavigate();
 
-  const currentUser = (() => {
+  const [currentUser] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('kaamCurrentUser') || 'null');
+      return JSON.parse(
+        localStorage.getItem('kaamCurrentUser') || 'null'
+      );
     } catch {
       return null;
     }
-  })();
+  });
 
   const [tasks, setTasks] = useState([]);
   const [editingTask, setEditingTask] = useState(null);
   const [reviewTask, setReviewTask] = useState(null);
-  const [reviews, setReviews] = useState([]);
+  const [reviewedTasks, setReviewedTasks] = useState([]);
   const [editForm, setEditForm] = useState({
     title: '',
     category: '',
@@ -45,6 +40,8 @@ function ClientTasks() {
     deadline: ''
   });
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!currentUser) {
@@ -53,26 +50,44 @@ function ClientTasks() {
     }
 
     loadTasks();
-    setReviews(readStorage('kaamReviews'));
   }, []);
 
-  function loadTasks() {
-    const allTasks = readStorage('kaamTasks');
+  async function loadTasks() {
+    try {
+      const data = await apiRequest('/tasks/my-tasks');
+      const myTasks = data.tasks || [];
 
-    const myTasks = allTasks.filter(
-      task =>
-        task.clientEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
-    );
+      setTasks(myTasks);
 
-    setTasks(myTasks);
+      // Check which completed tasks have already been reviewed
+      const completedTasks = myTasks.filter(
+        task => task.status === 'Completed' && task.assignedWorker
+      );
+
+      const reviewResults = await Promise.all(
+        completedTasks.map(async task => {
+          try {
+            const result = await apiRequest(
+              `/reviews/task/${task._id}`
+            );
+
+            return result.reviewed ? task._id : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      setReviewedTasks(reviewResults.filter(Boolean));
+    } catch (error) {
+      setMessage(error.message || 'Failed to load tasks.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   function hasReviewed(taskId) {
-    return reviews.some(
-      review =>
-        String(review.taskId) === String(taskId) &&
-        review.clientEmail?.toLowerCase() === currentUser?.email?.toLowerCase()
-    );
+    return reviewedTasks.includes(taskId);
   }
 
   function startEditing(task) {
@@ -81,14 +96,18 @@ function ClientTasks() {
       return;
     }
 
-    setEditingTask(task.id);
+    setEditingTask(task._id);
+
     setEditForm({
       title: task.title || '',
       category: task.category || '',
       description: task.description || '',
       budget: task.budget || '',
-      deadline: task.deadline || ''
+      deadline: task.deadline
+        ? new Date(task.deadline).toISOString().slice(0, 10)
+        : ''
     });
+
     setMessage('');
   }
 
@@ -99,12 +118,12 @@ function ClientTasks() {
     });
   }
 
-  function saveTaskChanges(e) {
+  async function saveTaskChanges(e) {
     e.preventDefault();
 
     if (
       !editForm.title.trim() ||
-      !editForm.category ||
+      !editForm.category.trim() ||
       !editForm.description.trim() ||
       !editForm.budget ||
       Number(editForm.budget) <= 0
@@ -113,94 +132,77 @@ function ClientTasks() {
       return;
     }
 
-    const allTasks = readStorage('kaamTasks');
+    try {
+      setSaving(true);
 
-    const updatedTasks = allTasks.map(task =>
-      task.id === editingTask
-        ? {
-            ...task,
-            ...editForm,
-            budget: Number(editForm.budget),
-            updatedAt: new Date().toISOString()
-          }
-        : task
-    );
+      await apiRequest(`/tasks/${editingTask}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...editForm,
+          budget: Number(editForm.budget)
+        })
+      });
 
-    localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
-    setEditingTask(null);
-    setMessage('Task updated successfully!');
-    loadTasks();
+      setEditingTask(null);
+      setMessage('Task updated successfully!');
+      await loadTasks();
+    } catch (error) {
+      setMessage(error.message || 'Failed to update task.');
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function deleteTask(taskId) {
+  async function deleteTask(taskId) {
     const confirmed = window.confirm(
       'Are you sure you want to delete this task?'
     );
 
     if (!confirmed) return;
 
-    const allTasks = readStorage('kaamTasks');
-    const updatedTasks = allTasks.filter(task => task.id !== taskId);
+    try {
+      await apiRequest(`/tasks/${taskId}`, {
+        method: 'DELETE'
+      });
 
-    localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
-
-    const allOffers = readStorage('kaamOffers');
-    const updatedOffers = allOffers.map(offer =>
-      offer.jobId === taskId && offer.status === 'Pending'
-        ? { ...offer, status: 'Rejected' }
-        : offer
-    );
-
-    localStorage.setItem('kaamOffers', JSON.stringify(updatedOffers));
-
-    setMessage('Task deleted successfully.');
-    loadTasks();
+      setMessage('Task deleted successfully.');
+      await loadTasks();
+    } catch (error) {
+      setMessage(error.message || 'Failed to delete task.');
+    }
   }
 
-  function updateTaskStatus(taskId, newStatus) {
+  async function updateTaskStatus(taskId, newStatus) {
     const confirmed = window.confirm(
       `Are you sure you want to ${newStatus.toLowerCase()} this task?`
     );
 
     if (!confirmed) return;
 
-    const allTasks = readStorage('kaamTasks');
+    try {
+      await apiRequest(`/tasks/${taskId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: newStatus
+        })
+      });
 
-    const updatedTasks = allTasks.map(task =>
-      task.id === taskId
-        ? {
-            ...task,
-            status: newStatus,
-            updatedAt: new Date().toISOString()
-          }
-        : task
-    );
-
-    localStorage.setItem('kaamTasks', JSON.stringify(updatedTasks));
-
-    if (newStatus === 'Cancelled') {
-      const allOffers = readStorage('kaamOffers');
-      const updatedOffers = allOffers.map(offer =>
-        offer.jobId === taskId && offer.status === 'Pending'
-          ? { ...offer, status: 'Rejected' }
-          : offer
-      );
-
-      localStorage.setItem('kaamOffers', JSON.stringify(updatedOffers));
+      setMessage(`Task marked as ${newStatus}.`);
+      await loadTasks();
+    } catch (error) {
+      setMessage(error.message || 'Failed to update task status.');
     }
-
-    setMessage(`Task marked as ${newStatus}.`);
-    loadTasks();
   }
 
-  function handleReviewSubmitted() {
-    setReviews(readStorage('kaamReviews'));
+  async function handleReviewSubmitted() {
     setReviewTask(null);
     setMessage('Your review has been submitted successfully!');
+    await loadTasks();
   }
 
   return (
     <div className="dashboard-page-content">
+
       <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
         <div>
           <h2 className="fw-bold mb-1">My Tasks</h2>
@@ -235,6 +237,7 @@ function ClientTasks() {
 
           <form onSubmit={saveTaskChanges}>
             <div className="row g-3">
+
               <div className="col-md-6">
                 <label className="form-label">Task Title</label>
                 <input
@@ -294,9 +297,13 @@ function ClientTasks() {
               </div>
 
               <div className="col-12 d-flex gap-2">
-                <button className="btn btn-success" type="submit">
+                <button
+                  className="btn btn-success"
+                  type="submit"
+                  disabled={saving}
+                >
                   <FaSave className="me-2" />
-                  Save Changes
+                  {saving ? 'Saving...' : 'Save Changes'}
                 </button>
 
                 <button
@@ -308,6 +315,7 @@ function ClientTasks() {
                   Cancel
                 </button>
               </div>
+
             </div>
           </form>
         </div>
@@ -322,7 +330,11 @@ function ClientTasks() {
         />
       )}
 
-      {tasks.length === 0 ? (
+      {loading ? (
+        <div className="dashboard-section text-center py-5">
+          Loading your tasks...
+        </div>
+      ) : tasks.length === 0 ? (
         <div className="dashboard-section text-center py-5">
           <h5 className="fw-bold">No Tasks Posted Yet</h5>
           <p className="text-muted">
@@ -339,6 +351,7 @@ function ClientTasks() {
         <div className="dashboard-section">
           <div className="table-responsive">
             <table className="table dashboard-table align-middle">
+
               <thead>
                 <tr>
                   <th>Task</th>
@@ -351,28 +364,37 @@ function ClientTasks() {
 
               <tbody>
                 {tasks.map(task => (
-                  <tr key={task.id}>
+                  <tr key={task._id}>
+
                     <td>
                       <strong>{task.title}</strong>
+
                       <div className="small text-muted">
                         {task.description}
                       </div>
-                      {task.assignedWorkerName && (
+
+                      {task.assignedWorker && (
                         <div className="small text-muted mt-1">
-                          Worker: {task.assignedWorkerName}
+                          Worker: {task.assignedWorker.name}
                         </div>
                       )}
                     </td>
 
                     <td>{task.category}</td>
-                    <td>Rs. {Number(task.budget).toLocaleString()}</td>
 
                     <td>
-                      <span className="task-status">{task.status}</span>
+                      Rs. {Number(task.budget).toLocaleString()}
+                    </td>
+
+                    <td>
+                      <span className="task-status">
+                        {task.status}
+                      </span>
                     </td>
 
                     <td>
                       <div className="d-flex flex-wrap gap-2">
+
                         {task.status === 'Open' && (
                           <>
                             <button
@@ -386,58 +408,56 @@ function ClientTasks() {
                             <button
                               className="btn btn-sm btn-outline-danger"
                               title="Delete"
-                              onClick={() => deleteTask(task.id)}
+                              onClick={() => deleteTask(task._id)}
                             >
                               <FaTrash />
                             </button>
                           </>
                         )}
 
-                        {task.status === 'In Progress' && (
-                          <button
-                            className="btn btn-sm btn-success"
-                            onClick={() => updateTaskStatus(task.id, 'Completed')}
-                          >
-                            <FaCheck className="me-1" />
-                            Complete
-                          </button>
-                        )}
-
-                        {(task.status === 'Open' || task.status === 'In Progress') && (
+                        {(task.status === 'Open' ||
+                          task.status === 'In Progress') && (
                           <button
                             className="btn btn-sm btn-outline-secondary"
                             title="Cancel Task"
-                            onClick={() => updateTaskStatus(task.id, 'Cancelled')}
+                            onClick={() =>
+                              updateTaskStatus(task._id, 'Cancelled')
+                            }
                           >
                             <FaBan />
                           </button>
                         )}
 
-                        {task.status === 'Completed' && task.assignedWorkerEmail && (
-                          hasReviewed(task.id) ? (
-                            <span className="badge rounded-pill text-bg-success align-self-center">
-                              <FaCheck className="me-1" />
-                              Reviewed
-                            </span>
-                          ) : (
-                            <button
-                              className="btn btn-sm btn-outline-success"
-                              onClick={() => setReviewTask(task)}
-                            >
-                              <FaStar className="me-1" />
-                              Rate Worker
-                            </button>
-                          )
-                        )}
+                        {task.status === 'Completed' &&
+                          task.assignedWorker && (
+                            hasReviewed(task._id) ? (
+                              <span className="badge rounded-pill text-bg-success align-self-center">
+                                <FaCheck className="me-1" />
+                                Reviewed
+                              </span>
+                            ) : (
+                              <button
+                                className="btn btn-sm btn-outline-success"
+                                onClick={() => setReviewTask(task)}
+                              >
+                                <FaStar className="me-1" />
+                                Rate Worker
+                              </button>
+                            )
+                          )}
+
                       </div>
                     </td>
+
                   </tr>
                 ))}
               </tbody>
+
             </table>
           </div>
         </div>
       )}
+
     </div>
   );
 }

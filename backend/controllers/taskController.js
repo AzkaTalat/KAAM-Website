@@ -92,6 +92,31 @@ const getMyTasks = async (req, res) => {
   }
 };
 
+// Get Jobs Assigned to Logged-in Worker
+const getMyJobs = async (req, res) => {
+  try {
+    if (req.user.activeMode !== 'worker') {
+      return res.status(403).json({
+        message: 'Please switch to Worker mode.'
+      });
+    }
+
+    const jobs = await Task.find({
+      assignedWorker: req.user._id,
+      status: { $in: ['In Progress', 'Completed'] }
+    })
+      .populate('owner', 'name email')
+      .sort({ updatedAt: -1 });
+
+    res.status(200).json({
+      count: jobs.length,
+      jobs
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // Get Single Task
 const getTaskById = async (req, res) => {
   try {
@@ -182,25 +207,49 @@ const updateTaskStatus = async (req, res) => {
       });
     }
 
-    if (task.owner.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        message: 'You can only update your own tasks.'
-      });
+    // Worker marks their assigned job as completed
+    if (status === 'Completed') {
+      if (req.user.activeMode !== 'worker') {
+        return res.status(403).json({
+          message: 'Please switch to Worker mode.'
+        });
+      }
+
+      if (
+        !task.assignedWorker ||
+        task.assignedWorker.toString() !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          message: 'You are not assigned to this job.'
+        });
+      }
+
+      if (task.status !== 'In Progress') {
+        return res.status(400).json({
+          message: 'Only jobs in progress can be completed.'
+        });
+      }
     }
 
-    if (status === 'Completed' && task.status !== 'In Progress') {
-      return res.status(400).json({
-        message: 'Only tasks in progress can be completed.'
-      });
-    }
+    // Client cancels their own task
+    if (status === 'Cancelled') {
+      if (req.user.activeMode !== 'client') {
+        return res.status(403).json({
+          message: 'Please switch to Client mode.'
+        });
+      }
 
-    if (
-      status === 'Cancelled' &&
-      !['Open', 'In Progress'].includes(task.status)
-    ) {
-      return res.status(400).json({
-        message: 'This task cannot be cancelled.'
-      });
+      if (task.owner.toString() !== req.user._id.toString()) {
+        return res.status(403).json({
+          message: 'You can only cancel your own tasks.'
+        });
+      }
+
+      if (!['Open', 'In Progress'].includes(task.status)) {
+        return res.status(400).json({
+          message: 'This task cannot be cancelled.'
+        });
+      }
     }
 
     task.status = status;
@@ -266,6 +315,7 @@ module.exports = {
   createTask,
   getAllTasks,
   getMyTasks,
+  getMyJobs,
   getTaskById,
   updateTask,
   updateTaskStatus,

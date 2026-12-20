@@ -6,6 +6,7 @@ const {
   createTask,
   getAllTasks,
   getMyTasks,
+  getMyJobs,
   getTaskById,
   updateTask,
   updateTaskStatus,
@@ -19,6 +20,7 @@ router.use(protect);
 router.post('/', createTask);
 router.get('/', getAllTasks);
 router.get('/my-tasks', getMyTasks);
+router.get('/my-jobs', getMyJobs);
 router.patch('/:id/status', updateTaskStatus);
 router.get('/:id', getTaskById);
 router.put('/:id', updateTask);

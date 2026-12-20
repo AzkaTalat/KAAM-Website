@@ -1,23 +1,16 @@
 
 import { useState } from 'react';
 import { FaStar, FaTimes } from 'react-icons/fa';
+import { apiRequest } from '../utils/api';
 import { addNotification } from '../utils/notifications';
-
-function readReviews() {
-  try {
-    const data = JSON.parse(localStorage.getItem('kaamReviews') || '[]');
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
 
 function ReviewForm({ task, currentUser, onClose, onSubmitted }) {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  function submitReview(e) {
+  async function submitReview(e) {
     e.preventDefault();
 
     if (!comment.trim()) {
@@ -30,66 +23,33 @@ function ReviewForm({ task, currentUser, onClose, onSubmitted }) {
       return;
     }
 
-    const allTasks = (() => {
-      try {
-        return JSON.parse(localStorage.getItem('kaamTasks') || '[]');
-      } catch {
-        return [];
-      }
-    })();
+    try {
+      setSubmitting(true);
+      setError('');
 
-    const latestTask = allTasks.find(
-      item => String(item.id) === String(task.id)
-    );
+      await apiRequest('/reviews', {
+        method: 'POST',
+        body: JSON.stringify({
+          taskId: task._id,
+          rating,
+          comment: comment.trim()
+        })
+      });
 
-    if (
-      !latestTask ||
-      latestTask.status !== 'Completed' ||
-      latestTask.clientEmail?.toLowerCase() !== currentUser.email?.toLowerCase() ||
-      latestTask.assignedWorkerEmail?.toLowerCase() !== task.assignedWorkerEmail?.toLowerCase()
-    ) {
-      setError('This task is not eligible for a review.');
-      return;
+      // Notify worker using the existing notification system
+      addNotification({
+        recipientEmail: task.assignedWorker?.email,
+        title: 'New Worker Review',
+        message: `${currentUser?.name || 'KAAM Client'} gave you ${rating} out of 5 stars for "${task.title}".`,
+        type: 'review'
+      });
+
+      onSubmitted?.();
+    } catch (err) {
+      setError(err.message || 'Failed to submit review.');
+    } finally {
+      setSubmitting(false);
     }
-
-    const reviews = readReviews();
-
-    const alreadyReviewed = reviews.some(
-      review =>
-        String(review.taskId) === String(task.id) &&
-        review.clientEmail?.toLowerCase() === currentUser.email?.toLowerCase()
-    );
-
-    if (alreadyReviewed) {
-      setError('You have already reviewed this task.');
-      return;
-    }
-
-    const newReview = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      taskId: task.id,
-      taskTitle: task.title,
-      clientEmail: currentUser.email.toLowerCase(),
-      clientName: currentUser.name || 'KAAM Client',
-      workerEmail: task.assignedWorkerEmail.toLowerCase(),
-      workerName: task.assignedWorkerName || 'KAAM Worker',
-      rating,
-      comment: comment.trim(),
-      createdAt: new Date().toISOString()
-    };
-
-    reviews.push(newReview);
-
-    localStorage.setItem('kaamReviews', JSON.stringify(reviews));
-
-    addNotification({
-      recipientEmail: newReview.workerEmail,
-      title: 'New Worker Review',
-      message: `${newReview.clientName} gave you ${rating} out of 5 stars for "${task.title}".`,
-      type: 'review'
-    });
-
-    onSubmitted?.();
   }
 
   return (
@@ -101,7 +61,7 @@ function ReviewForm({ task, currentUser, onClose, onSubmitted }) {
         <div>
           <h5 className="fw-bold mb-1">Rate Worker</h5>
           <p className="text-muted small mb-0">
-            Share your experience with {task.assignedWorkerName || 'this worker'}.
+            Share your experience with {task.assignedWorker?.name || 'this worker'}.
           </p>
         </div>
 
@@ -137,12 +97,14 @@ function ReviewForm({ task, currentUser, onClose, onSubmitted }) {
               <FaStar />
             </button>
           ))}
+
           <span className="align-self-center small text-muted">
             {rating}/5
           </span>
         </div>
 
         <label className="form-label fw-semibold">Write Your Review</label>
+
         <textarea
           className="form-control mb-3"
           rows="4"
@@ -160,14 +122,19 @@ function ReviewForm({ task, currentUser, onClose, onSubmitted }) {
         )}
 
         <div className="d-flex gap-2">
-          <button type="submit" className="btn btn-success">
-            Submit Review
+          <button
+            type="submit"
+            className="btn btn-success"
+            disabled={submitting}
+          >
+            {submitting ? 'Submitting...' : 'Submit Review'}
           </button>
 
           <button
             type="button"
             className="btn btn-outline-secondary"
             onClick={onClose}
+            disabled={submitting}
           >
             Cancel
           </button>
