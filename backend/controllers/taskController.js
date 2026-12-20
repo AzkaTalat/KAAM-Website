@@ -55,12 +55,11 @@ const createTask = async (req, res) => {
   }
 };
 
-// Get All Open Tasks (excluding own tasks)
+// Get All Open Tasks (including own tasks)
 const getAllTasks = async (req, res) => {
   try {
     const tasks = await Task.find({
-      status: 'Open',
-      owner: { $ne: req.user._id }
+      status: 'Open'
     })
       .populate('owner', 'name email')
       .sort({ createdAt: -1 });
