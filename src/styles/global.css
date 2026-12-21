@@ -1537,3 +1537,27 @@ video {
     overflow-y: auto;
   }
 }
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  width: 100%;
+  margin: 22px 0;
+  color: #64748B;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: #D1D5DB;
+}
+
+.auth-divider span {
+  padding: 0 5px;
+}

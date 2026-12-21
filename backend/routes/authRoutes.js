@@ -4,7 +4,10 @@ const router = express.Router();
 
 const {
   signup,
-  login
+  login,
+  getMe,
+  updateProfile,
+  googleLogin
 } = require('../controllers/authController');
 
 const { protect } = require('../middleware/authMiddleware');
@@ -13,21 +16,13 @@ const User = require('../models/User');
 // Public Authentication Routes
 router.post('/signup', signup);
 router.post('/login', login);
+router.post('/google', googleLogin);
 
-// Protected Route - Get Logged In User
-router.get('/me', protect, (req, res) => {
-  res.status(200).json({
-    message: 'User authenticated successfully',
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      modes: req.user.modes,
-      activeMode: req.user.activeMode,
-      isAdmin: req.user.isAdmin === true
-    }
-  });
-});
+// Protected Routes
+router.get('/me', protect, getMe);
+
+// Update Profile
+router.put('/profile', protect, updateProfile);
 
 // Switch between Client and Worker modes
 router.put('/switch-mode', protect, async (req, res) => {
@@ -40,7 +35,7 @@ router.put('/switch-mode', protect, async (req, res) => {
       });
     }
 
-    if (!req.user.modes.includes(activeMode)) {
+    if (!req.user.modes?.includes(activeMode)) {
       return res.status(403).json({
         message: 'This mode is not available for your account'
       });

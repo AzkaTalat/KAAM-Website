@@ -1,6 +1,8 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
+
 import {
   FaBriefcase,
   FaUser,
@@ -78,6 +80,66 @@ function Signup() {
     }
   }
 
+  async function handleGoogleSignup(credentialResponse) {
+    setError('');
+    setSuccess('');
+
+    if (!credentialResponse.credential) {
+      setError('Google authentication failed. Please try again.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const data = await apiRequest('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({
+          credential: credentialResponse.credential
+        })
+      });
+
+      if (!data.token || !data.user) {
+        throw new Error('Invalid response from server.');
+      }
+
+      const loggedInUser = data.user;
+      const modes = loggedInUser.modes || ['client', 'worker'];
+      const activeMode = loggedInUser.activeMode || 'client';
+
+      const currentUser = {
+        id: loggedInUser.id,
+        name: loggedInUser.name,
+        email: loggedInUser.email,
+        modes,
+        activeMode,
+        isAdmin: loggedInUser.isAdmin === true
+      };
+
+      localStorage.setItem('kaamToken', data.token);
+      localStorage.setItem(
+        'kaamCurrentUser',
+        JSON.stringify(currentUser)
+      );
+      localStorage.setItem('activeMode', activeMode);
+
+      if (currentUser.isAdmin) {
+        navigate('/admin-dashboard');
+      } else if (activeMode === 'worker') {
+        navigate('/worker-dashboard');
+      } else {
+        navigate('/client-dashboard');
+      }
+
+    } catch (err) {
+      setError(
+        err.message || 'Google signup failed. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <section className="auth-section">
       <div className="container">
@@ -94,10 +156,8 @@ function Signup() {
             One account for hiring and finding work.
           </p>
 
-          <form
-            onSubmit={handleSignup}
-            autoComplete="off"
-          >
+          <form onSubmit={handleSignup} autoComplete="off">
+
             <label>Full Name</label>
 
             <div className="auth-input">
@@ -170,10 +230,42 @@ function Signup() {
             >
               {loading ? 'Creating Account...' : 'Create Account'}
             </button>
+
           </form>
 
+          <div className="auth-divider">
+            <span>OR</span>
+          </div>
+
+          <div
+            className="google-login-wrapper"
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              margin: '0 auto',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}
+          >
+            <GoogleLogin
+              onSuccess={handleGoogleSignup}
+              onError={() => {
+                setError(
+                  'Google signup was unsuccessful. Please try again.'
+                );
+              }}
+              theme="outline"
+              size="large"
+              text="continue_with"
+              shape="rectangular"
+              width="400"
+            />
+          </div>
+
           <p className="auth-bottom">
-            Already have an account? <Link to="/login">Login</Link>
+            Already have an account?{' '}
+            <Link to="/login">Login</Link>
           </p>
 
         </div>

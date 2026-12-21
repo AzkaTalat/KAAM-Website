@@ -1,6 +1,8 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
+
 import {
   FaBriefcase,
   FaEnvelope,
@@ -19,6 +21,41 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  function saveLoginSession(data) {
+    const loggedInUser = data.user;
+
+    if (!data.token || !loggedInUser) {
+      throw new Error('Invalid login response from server.');
+    }
+
+    const modes = loggedInUser.modes || ['client', 'worker'];
+    const activeMode = loggedInUser.activeMode || 'client';
+
+    const currentUser = {
+      id: loggedInUser.id,
+      name: loggedInUser.name,
+      email: loggedInUser.email,
+      modes,
+      activeMode,
+      isAdmin: loggedInUser.isAdmin === true
+    };
+
+    localStorage.setItem('kaamToken', data.token);
+    localStorage.setItem(
+      'kaamCurrentUser',
+      JSON.stringify(currentUser)
+    );
+    localStorage.setItem('activeMode', activeMode);
+
+    if (currentUser.isAdmin) {
+      navigate('/admin-dashboard');
+    } else if (activeMode === 'worker') {
+      navigate('/worker-dashboard');
+    } else {
+      navigate('/client-dashboard');
+    }
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -42,45 +79,35 @@ function Login() {
         })
       });
 
-      const loggedInUser = data.user;
-
-      if (!data.token || !loggedInUser) {
-        throw new Error('Invalid login response from server.');
-      }
-
-      const modes = loggedInUser.modes || ['client', 'worker'];
-      const activeMode = loggedInUser.activeMode || 'client';
-
-      const currentUser = {
-        id: loggedInUser.id,
-        name: loggedInUser.name,
-        email: loggedInUser.email,
-        modes,
-        activeMode,
-        isAdmin: loggedInUser.isAdmin === true
-      };
-
-      localStorage.setItem('kaamToken', data.token);
-
-      localStorage.setItem(
-        'kaamCurrentUser',
-        JSON.stringify(currentUser)
-      );
-
-      localStorage.setItem('activeMode', activeMode);
-
-      if (currentUser.isAdmin) {
-        navigate('/admin-dashboard');
-      } else if (activeMode === 'worker') {
-        navigate('/worker-dashboard');
-      } else {
-        navigate('/client-dashboard');
-      }
-
+      saveLoginSession(data);
     } catch (err) {
-      setError(
-        err.message || 'Login failed. Please try again.'
-      );
+      setError(err.message || 'Login failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleLogin(credentialResponse) {
+    setError('');
+
+    if (!credentialResponse.credential) {
+      setError('Google authentication failed. Please try again.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const data = await apiRequest('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({
+          credential: credentialResponse.credential
+        })
+      });
+
+      saveLoginSession(data);
+    } catch (err) {
+      setError(err.message || 'Google login failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -159,6 +186,34 @@ function Login() {
               {loading ? 'Logging in...' : 'Login'}
             </button>
           </form>
+
+          <div className="auth-divider">
+            <span>OR</span>
+          </div>
+
+          <div
+            className="google-login-wrapper"
+            style={{
+              width: '100%',
+              maxWidth: '400px',
+              margin: '0 auto',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}
+          >
+            <GoogleLogin
+              onSuccess={handleGoogleLogin}
+              onError={() => {
+                setError('Google login was unsuccessful. Please try again.');
+              }}
+              theme="outline"
+              size="large"
+              text="continue_with"
+              shape="rectangular"
+              width="400"
+            />
+          </div>
 
           <p className="auth-bottom">
             Don't have an account?{' '}

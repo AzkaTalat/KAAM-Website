@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiRequest } from '../utils/api';
 
 import {
   FaUserCircle,
@@ -25,28 +26,26 @@ import {
   FaAward
 } from 'react-icons/fa';
 
-function readStorage(key, fallback = null) {
-  try {
-    return JSON.parse(
-      localStorage.getItem(key) || JSON.stringify(fallback)
-    );
-  } catch {
-    return fallback;
-  }
-}
+const getArray = (response, key) => {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.[key])) return response[key];
+  return [];
+};
 
 function Profile() {
   const navigate = useNavigate();
 
-  const [currentUser, setCurrentUser] = useState(() =>
-    readStorage('kaamCurrentUser', null)
-  );
-
-  const [users, setUsers] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [offers, setOffers] = useState([]);
-
+  const [user, setUser] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const [tasks, setTasks] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [sentOffers, setSentOffers] = useState([]);
+  const [receivedOffers, setReceivedOffers] = useState([]);
+  const [payments, setPayments] = useState([]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -57,72 +56,238 @@ function Profile() {
     experience: ''
   });
 
-  useEffect(() => {
-    if (!currentUser?.email) {
-      navigate('/login');
-      return;
-    }
-
-    setUsers(readStorage('kaamUsers', []));
-    setTasks(readStorage('kaamTasks', []));
-    setOffers(readStorage('kaamOffers', []));
-  }, []);
-
-  if (!currentUser?.email) {
-    return null;
-  }
-
-  const email = currentUser.email.toLowerCase();
-
-  const savedUser = users.find(
-    (item) => item.email?.toLowerCase() === email
-  );
-
-  const user = {
-    ...savedUser,
-    ...currentUser
-  };
-
-  const role = user.role || 'client';
-  const activeMode = user.activeMode || role;
+  const activeMode = user?.activeMode || 'client';
   const isClient = activeMode === 'client';
   const isWorker = activeMode === 'worker';
 
   useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const token = localStorage.getItem('kaamToken');
+
+        if (!token) {
+          navigate('/login');
+          return;
+        }
+
+        const response = await apiRequest('/auth/me');
+        const profile = response.user;
+
+        if (!profile) {
+          throw new Error('Unable to load account information.');
+        }
+
+        setUser(profile);
+
+        localStorage.setItem(
+          'kaamCurrentUser',
+          JSON.stringify(profile)
+        );
+
+        setFormData({
+          name: profile.name || '',
+          phone: profile.phone || '',
+          location: profile.location || '',
+          bio: profile.bio || '',
+          skills: Array.isArray(profile.skills)
+            ? profile.skills.join(', ')
+            : '',
+          experience: profile.experience || ''
+        });
+
+        const requests = isProfileMode(profile.activeMode);
+
+        const results = await Promise.allSettled(
+          requests.map((endpoint) => apiRequest(endpoint))
+        );
+
+        const data = {};
+
+        requests.forEach((endpoint, index) => {
+          if (results[index].status === 'fulfilled') {
+            data[endpoint] = results[index].value;
+          } else {
+            console.error(
+              `Unable to load ${endpoint}:`,
+              results[index].reason
+            );
+          }
+        });
+
+        if (profile.activeMode === 'client') {
+          setTasks(
+            getArray(data['/tasks/my-tasks'], 'tasks')
+          );
+
+          setReceivedOffers(
+            getArray(data['/offers/received'], 'offers')
+          );
+        } else {
+          setJobs(
+            getArray(data['/tasks/my-jobs'], 'tasks')
+          );
+
+          setSentOffers(
+            getArray(data['/offers/my-offers'], 'offers')
+          );
+
+          const paymentResponse = await apiRequest(
+            '/payments/my-payments'
+          ).catch(() => null);
+
+          setPayments(
+            getArray(paymentResponse, 'payments')
+          );
+        }
+      } catch (err) {
+        setError(err.message || 'Unable to load profile.');
+
+        if (
+          err.message?.toLowerCase().includes('token') ||
+          err.message?.toLowerCase().includes('unauthorized')
+        ) {
+          localStorage.removeItem('kaamToken');
+          localStorage.removeItem('kaamCurrentUser');
+          navigate('/login');
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProfile();
+  }, [navigate]);
+
+  function isProfileMode(mode) {
+    if (mode === 'client') {
+      return [
+        '/tasks/my-tasks',
+        '/offers/received'
+      ];
+    }
+
+    return [
+      '/tasks/my-jobs',
+      '/offers/my-offers'
+    ];
+  }
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value
+    }));
+  };
+
+  // Save Profile to MongoDB
+  const handleSaveProfile = async () => {
+    if (!formData.name.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError('');
+
+      const response = await apiRequest('/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          phone: formData.phone.trim(),
+          location: formData.location.trim(),
+          bio: formData.bio.trim(),
+          skills: formData.skills
+            .split(',')
+            .map((skill) => skill.trim())
+            .filter(Boolean),
+          experience: formData.experience.trim()
+        })
+      });
+
+      const updatedUser = response.user;
+
+      setUser(updatedUser);
+
+      localStorage.setItem(
+        'kaamCurrentUser',
+        JSON.stringify(updatedUser)
+      );
+
+      setFormData({
+        name: updatedUser.name || '',
+        phone: updatedUser.phone || '',
+        location: updatedUser.location || '',
+        bio: updatedUser.bio || '',
+        skills: (updatedUser.skills || []).join(', '),
+        experience: updatedUser.experience || ''
+      });
+
+      setEditing(false);
+    } catch (err) {
+      setError(err.message || 'Profile update failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
     setFormData({
       name: user.name || '',
       phone: user.phone || '',
       location: user.location || '',
       bio: user.bio || '',
-      skills: Array.isArray(user.skills)
-        ? user.skills.join(', ')
-        : user.skills || '',
+      skills: (user.skills || []).join(', '),
       experience: user.experience || ''
     });
-  }, [currentUser, users]);
 
-  const myTasks = tasks.filter(
-    (task) => task.clientEmail?.toLowerCase() === email
-  );
+    setError('');
+    setEditing(false);
+  };
 
-  const myOffersSent = offers.filter(
-    (offer) => offer.workerEmail?.toLowerCase() === email
-  );
+  const handleLogout = () => {
+    localStorage.removeItem('kaamToken');
+    localStorage.removeItem('kaamCurrentUser');
+    navigate('/login');
+  };
 
-  const myOffersReceived = offers.filter(
-    (offer) => offer.clientEmail?.toLowerCase() === email
-  );
+  if (loading) {
+    return (
+      <div className="container py-5 text-center">
+        <div className="spinner-border text-success" />
+        <p className="mt-3 text-muted">
+          Loading your profile...
+        </p>
+      </div>
+    );
+  }
 
-  const myAssignedJobs = tasks.filter(
-    (task) =>
-      task.assignedWorkerEmail?.toLowerCase() === email
-  );
+  if (!user) {
+    return (
+      <div className="container py-5 text-center">
+        <p className="text-danger">
+          {error || 'Unable to load profile.'}
+        </p>
+
+        <button
+          className="btn btn-success"
+          onClick={() => navigate('/login')}
+        >
+          Go to Login
+        </button>
+      </div>
+    );
+  }
+
+  const myTasks = tasks;
 
   const acceptedOffers = isClient
-    ? myOffersReceived.filter(
+    ? receivedOffers.filter(
         (offer) => offer.status === 'Accepted'
       )
-    : myOffersSent.filter(
+    : sentOffers.filter(
         (offer) => offer.status === 'Accepted'
       );
 
@@ -130,7 +295,7 @@ function Profile() {
     ? myTasks.filter(
         (task) => task.status === 'In Progress'
       )
-    : myAssignedJobs.filter(
+    : jobs.filter(
         (task) => task.status === 'In Progress'
       );
 
@@ -138,17 +303,22 @@ function Profile() {
     ? myTasks.filter(
         (task) => task.status === 'Completed'
       )
-    : myAssignedJobs.filter(
+    : jobs.filter(
         (task) => task.status === 'Completed'
       );
 
-  const totalEarnings = myAssignedJobs
-    .filter((task) => task.status === 'Completed')
-    .reduce(
-      (total, task) =>
-        total + Number(task.agreedAmount || 0),
-      0
-    );
+  const verifiedPayments = payments.filter(
+    (payment) =>
+      payment.status === 'Verified & Paid' &&
+      payment.workerConfirmed === true &&
+      payment.adminVerified === true
+  );
+
+  const totalEarnings = verifiedPayments.reduce(
+    (total, payment) =>
+      total + Number(payment.amount || 0),
+    0
+  );
 
   const stats = isClient
     ? [
@@ -159,7 +329,7 @@ function Profile() {
         },
         {
           title: 'Offers Received',
-          value: myOffersReceived.length,
+          value: receivedOffers.length,
           icon: <FaFileAlt />
         },
         {
@@ -181,7 +351,7 @@ function Profile() {
     : [
         {
           title: 'Offers Sent',
-          value: myOffersSent.length,
+          value: sentOffers.length,
           icon: <FaFileAlt />
         },
         {
@@ -208,88 +378,11 @@ function Profile() {
 
   const registrationDate = user.createdAt
     ? new Date(user.createdAt).toLocaleDateString()
-    : user.registrationDate
-      ? new Date(user.registrationDate).toLocaleDateString()
-      : 'Not available';
+    : 'Not available';
 
-  const accountStatus = user.status || 'Not available';
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value
-    }));
-  };
-
-  const handleSaveProfile = () => {
-    if (!formData.name.trim()) {
-      alert('Please enter your full name.');
-      return;
-    }
-
-    const updatedUser = {
-      ...user,
-      name: formData.name.trim(),
-      phone: formData.phone.trim(),
-      location: formData.location.trim(),
-      bio: formData.bio.trim(),
-      skills: formData.skills
-        .split(',')
-        .map((skill) => skill.trim())
-        .filter(Boolean),
-      experience: formData.experience.trim()
-    };
-
-    const userExists = users.some(
-      (item) => item.email?.toLowerCase() === email
-    );
-
-    const updatedUsers = userExists
-      ? users.map((item) =>
-          item.email?.toLowerCase() === email
-            ? { ...item, ...updatedUser }
-            : item
-        )
-      : [...users, updatedUser];
-
-    localStorage.setItem(
-      'kaamCurrentUser',
-      JSON.stringify(updatedUser)
-    );
-
-    localStorage.setItem(
-      'kaamUsers',
-      JSON.stringify(updatedUsers)
-    );
-
-    setCurrentUser(updatedUser);
-    setUsers(updatedUsers);
-    setEditing(false);
-
-    alert('Profile updated successfully!');
-  };
-
-  const handleCancel = () => {
-    setFormData({
-      name: user.name || '',
-      phone: user.phone || '',
-      location: user.location || '',
-      bio: user.bio || '',
-      skills: Array.isArray(user.skills)
-        ? user.skills.join(', ')
-        : user.skills || '',
-      experience: user.experience || ''
-    });
-
-    setEditing(false);
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('kaamCurrentUser');
-    navigate('/login');
-  };
+  const accountType = user.isAdmin
+    ? 'Admin'
+    : (user.modes || []).join(' & ') || 'Not available';
 
   const renderField = (
     label,
@@ -327,10 +420,7 @@ function Profile() {
   );
 
   return (
-    <div
-      className="container py-5"
-      style={{ minHeight: '80vh' }}
-    >
+    <div className="container py-5" style={{ minHeight: '80vh' }}>
 
       {/* PAGE HEADER */}
       <div className="text-center mb-5">
@@ -347,6 +437,12 @@ function Profile() {
         </p>
       </div>
 
+      {error && (
+        <div className="alert alert-warning">
+          {error}
+        </div>
+      )}
+
       {/* PERSONAL INFORMATION */}
       <div className="card border-0 shadow-sm rounded-4 p-4 mb-4">
 
@@ -360,32 +456,35 @@ function Profile() {
             <button
               type="button"
               className="btn btn-outline-success btn-sm"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                setError('');
+                setEditing(true);
+              }}
             >
               <FaEdit className="me-2" />
               Edit Profile
             </button>
           ) : (
             <div className="d-flex gap-2">
-
               <button
                 type="button"
                 className="btn btn-success btn-sm"
                 onClick={handleSaveProfile}
+                disabled={saving}
               >
                 <FaSave className="me-2" />
-                Save
+                {saving ? 'Saving...' : 'Save'}
               </button>
 
               <button
                 type="button"
                 className="btn btn-outline-secondary btn-sm"
                 onClick={handleCancel}
+                disabled={saving}
               >
                 <FaTimes className="me-2" />
                 Cancel
               </button>
-
             </div>
           )}
         </div>
@@ -401,19 +500,11 @@ function Profile() {
 
           <div className="col-md-6">
             <div className="d-flex align-items-center gap-3">
-              <FaEnvelope
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
+              <FaEnvelope size={22} style={{ color: '#0F9D6A' }} />
 
               <div>
-                <small className="text-muted">
-                  Email Address
-                </small>
-
-                <h6 className="fw-semibold mb-0">
-                  {user.email}
-                </h6>
+                <small className="text-muted">Email Address</small>
+                <h6 className="fw-semibold mb-0">{user.email}</h6>
               </div>
             </div>
           </div>
@@ -435,15 +526,10 @@ function Profile() {
 
           <div className="col-12">
             <div className="d-flex align-items-start gap-3">
-              <FaInfoCircle
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
+              <FaInfoCircle size={22} style={{ color: '#0F9D6A' }} />
 
               <div className="flex-grow-1">
-                <small className="text-muted">
-                  Profile Bio
-                </small>
+                <small className="text-muted">Profile Bio</small>
 
                 {editing ? (
                   <textarea
@@ -463,11 +549,12 @@ function Profile() {
             </div>
           </div>
 
-          {/* WORKER PROFESSIONAL INFORMATION */}
+          {/* PROFESSIONAL INFORMATION */}
           {isWorker && (
             <>
               <div className="col-12">
                 <hr />
+
                 <h5 className="fw-bold mb-1">
                   Professional Information
                 </h5>
@@ -480,15 +567,10 @@ function Profile() {
 
               <div className="col-12">
                 <div className="d-flex align-items-start gap-3">
-                  <FaTools
-                    size={22}
-                    style={{ color: '#0F9D6A' }}
-                  />
+                  <FaTools size={22} style={{ color: '#0F9D6A' }} />
 
                   <div className="flex-grow-1">
-                    <small className="text-muted">
-                      Skills
-                    </small>
+                    <small className="text-muted">Skills</small>
 
                     {editing ? (
                       <>
@@ -498,7 +580,7 @@ function Profile() {
                           className="form-control mt-1"
                           value={formData.skills}
                           onChange={handleChange}
-                          placeholder="e.g. Plumbing, Electrician, Painting"
+                          placeholder="e.g. Web Design, HTML, CSS"
                         />
 
                         <small className="text-muted">
@@ -507,8 +589,7 @@ function Profile() {
                       </>
                     ) : (
                       <div className="d-flex flex-wrap gap-2 mt-2">
-                        {Array.isArray(user.skills) &&
-                        user.skills.length > 0 ? (
+                        {user.skills?.length > 0 ? (
                           user.skills.map((skill, index) => (
                             <span
                               key={index}
@@ -535,15 +616,10 @@ function Profile() {
 
               <div className="col-md-6">
                 <div className="d-flex align-items-start gap-3">
-                  <FaAward
-                    size={22}
-                    style={{ color: '#0F9D6A' }}
-                  />
+                  <FaAward size={22} style={{ color: '#0F9D6A' }} />
 
                   <div className="flex-grow-1">
-                    <small className="text-muted">
-                      Experience
-                    </small>
+                    <small className="text-muted">Experience</small>
 
                     {editing ? (
                       <input
@@ -567,18 +643,12 @@ function Profile() {
 
           <div className="col-md-6">
             <div className="d-flex align-items-center gap-3">
-              <FaUserCircle
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
+              <FaUserCircle size={22} style={{ color: '#0F9D6A' }} />
 
               <div>
-                <small className="text-muted">
-                  Account Type
-                </small>
-
+                <small className="text-muted">Account Type</small>
                 <h6 className="fw-semibold mb-0 text-capitalize">
-                  {role}
+                  {accountType}
                 </h6>
               </div>
             </div>
@@ -586,18 +656,12 @@ function Profile() {
 
           <div className="col-md-6">
             <div className="d-flex align-items-center gap-3">
-              <FaExchangeAlt
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
+              <FaExchangeAlt size={22} style={{ color: '#0F9D6A' }} />
 
               <div>
-                <small className="text-muted">
-                  Active Mode
-                </small>
-
+                <small className="text-muted">Active Mode</small>
                 <h6 className="fw-semibold mb-0 text-capitalize">
-                  {activeMode}
+                  {user.activeMode || 'Not available'}
                 </h6>
               </div>
             </div>
@@ -609,26 +673,29 @@ function Profile() {
       {/* ACCOUNT INFORMATION */}
       <div className="card border-0 shadow-sm rounded-4 p-4 mb-4">
 
-        <h5 className="fw-bold mb-4">
-          Account Information
-        </h5>
+        <h5 className="fw-bold mb-4">Account Information</h5>
 
         <div className="row g-4">
 
           <div className="col-md-6">
             <div className="d-flex align-items-center gap-3">
-              <FaIdCard
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
+              <FaIdCard size={22} style={{ color: '#0F9D6A' }} />
 
               <div>
-                <small className="text-muted">
-                  Account ID
-                </small>
+                <small className="text-muted">Account ID</small>
+                <h6 className="fw-semibold mb-0">{user.id}</h6>
+              </div>
+            </div>
+          </div>
 
+          <div className="col-md-6">
+            <div className="d-flex align-items-center gap-3">
+              <FaCalendarAlt size={22} style={{ color: '#0F9D6A' }} />
+
+              <div>
+                <small className="text-muted">Registration Date</small>
                 <h6 className="fw-semibold mb-0">
-                  {user.id || user.accountId || 'Not available'}
+                  {registrationDate}
                 </h6>
               </div>
             </div>
@@ -636,41 +703,12 @@ function Profile() {
 
           <div className="col-md-6">
             <div className="d-flex align-items-center gap-3">
-              <FaCalendarAlt
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
+              <FaCheckCircle size={22} style={{ color: '#0F9D6A' }} />
 
               <div>
-                <small className="text-muted">
-                  Registration Date
-                </small>
-
+                <small className="text-muted">Account Status</small>
                 <h6 className="fw-semibold mb-0">
-                  {user.createdAt
-                    ? new Date(user.createdAt).toLocaleDateString()
-                    : user.registrationDate
-                      ? new Date(user.registrationDate).toLocaleDateString()
-                      : 'Not available'}
-                </h6>
-              </div>
-            </div>
-          </div>
-
-          <div className="col-md-6">
-            <div className="d-flex align-items-center gap-3">
-              <FaCheckCircle
-                size={22}
-                style={{ color: '#0F9D6A' }}
-              />
-
-              <div>
-                <small className="text-muted">
-                  Account Status
-                </small>
-
-                <h6 className="fw-semibold mb-0">
-                  {user.status || 'Not available'}
+                  {user.status || 'Active'}
                 </h6>
               </div>
             </div>
@@ -682,16 +720,11 @@ function Profile() {
       {/* ACTIVITY STATISTICS */}
       <div className="mb-4">
 
-        <h5 className="fw-bold mb-4">
-          My KAAM Activity
-        </h5>
+        <h5 className="fw-bold mb-4">My KAAM Activity</h5>
 
         <div className="row g-3">
           {stats.map((stat, index) => (
-            <div
-              className="col-sm-6 col-lg-4"
-              key={index}
-            >
+            <div className="col-sm-6 col-lg-4" key={index}>
               <div className="card border-0 shadow-sm rounded-4 p-4 h-100">
 
                 <div className="d-flex align-items-center mb-3">
@@ -709,13 +742,9 @@ function Profile() {
                   </span>
                 </div>
 
-                <h4 className="fw-bold mb-1">
-                  {stat.value}
-                </h4>
+                <h4 className="fw-bold mb-1">{stat.value}</h4>
 
-                <p className="text-muted mb-0">
-                  {stat.title}
-                </p>
+                <p className="text-muted mb-0">{stat.title}</p>
 
               </div>
             </div>
@@ -726,9 +755,7 @@ function Profile() {
       {/* ACCOUNT ACTIONS */}
       <div className="card border-0 shadow-sm rounded-4 p-4">
 
-        <h5 className="fw-bold mb-3">
-          Account Actions
-        </h5>
+        <h5 className="fw-bold mb-3">Account Actions</h5>
 
         <button
           type="button"

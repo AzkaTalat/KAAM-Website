@@ -20,8 +20,14 @@ const userSchema = new mongoose.Schema(
 
     password: {
       type: String,
-      required: true,
+      default: null,
       minlength: 6
+    },
+
+    googleId: {
+      type: String,
+      default: null,
+      sparse: true
     },
 
     modes: {
@@ -46,6 +52,27 @@ const userSchema = new mongoose.Schema(
       default: ''
     },
 
+    bio: {
+      type: String,
+      default: '',
+      trim: true
+    },
+
+    skills: {
+      type: [String],
+      default: []
+    },
+
+    experience: {
+      type: String,
+      default: ''
+    },
+
+    status: {
+      type: String,
+      default: 'Active'
+    },
+
     isAdmin: {
       type: Boolean,
       default: false
@@ -56,13 +83,15 @@ const userSchema = new mongoose.Schema(
 
 // Password Hashing
 userSchema.pre('save', async function () {
-  if (!this.isModified('password')) return;
+  if (!this.isModified('password') || !this.password) return;
 
   this.password = await bcrypt.hash(this.password, 10);
 });
 
 // Compare Password
 userSchema.methods.comparePassword = async function (enteredPassword) {
+  if (!this.password) return false;
+
   return bcrypt.compare(enteredPassword, this.password);
 };
 
